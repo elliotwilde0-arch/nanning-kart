@@ -1,3 +1,5 @@
+import {buildEnvironment} from './environment.js'
+import {createTelemetry} from './telemetry.js'
 import {installMusic} from './music.js';
 import {createGarage} from './garage.js';
 import {installDisplay} from './display.js';
@@ -164,25 +166,25 @@ async function init() {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xd9e3ec);
-  scene.fog = new THREE.FogExp2(0xdde6ee, 0.00075);
+  scene.fog = new THREE.FogExp2(0xd7e0e3, 0.00195);
 
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.05, 4000);
   scene.add(camera);
 
-  // 光照：太阳高度角 70°、方位 180°（data/lighting.ini）
-  const sunEl = (70 * Math.PI) / 180;
-  const sunHeading = (180 * Math.PI) / 180;
+  // 光照：斜射日光与天空散射
+  const sunEl = (36 * Math.PI) / 180;
+  const sunHeading = (108 * Math.PI) / 180;
   const sunDir = new THREE.Vector3(
     Math.sin(sunHeading) * Math.cos(sunEl),
     Math.sin(sunEl),
     Math.cos(sunHeading) * Math.cos(sunEl)
   ).normalize();
-  const hemi = new THREE.HemisphereLight(0xdfeaff, 0x9c9682, 1.35);
+  const hemi = new THREE.HemisphereLight(0xd4e7ff, 0xa78c75, 1.48);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff1da, 2.6);
+  const sun = new THREE.DirectionalLight(0xffe4bd, 3.05);
   sun.position.copy(sunDir).multiplyScalar(400);
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xbcd4ff, 0.45);
+  const fill = new THREE.DirectionalLight(0xbcd4ff, 0.32);
   fill.position.set(-sunDir.x * 300, 180, -sunDir.z * 300);
   scene.add(fill);
 
@@ -192,7 +194,7 @@ async function init() {
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: {
-        topColor: { value: new THREE.Color(0x5f8fca) },
+        topColor: { value: new THREE.Color(0x447db5) },
         horizonColor: { value: new THREE.Color(0xe9eff4) },
         sunDir: { value: sunDir.clone() },
         sunColor: { value: new THREE.Color(0xfff3d2) },
@@ -200,19 +202,34 @@ async function init() {
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: [
         'uniform vec3 topColor; uniform vec3 horizonColor; uniform vec3 sunDir; uniform vec3 sunColor; varying vec3 vDir;',
+        'float hash2(vec2 p){ vec3 a=fract(vec3(p.xyx)*.1031); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }',
+        'float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+1.),f.x),f.y); }',
         'void main(){',
         '  vec3 d = normalize(vDir);',
         '  float h = clamp(d.y, 0.0, 1.0);',
         '  vec3 col = mix(horizonColor, topColor, pow(h, 0.55));',
         '  float s = max(dot(d, normalize(sunDir)), 0.0);',
         '  col += sunColor * (pow(s, 500.0) * 0.9 + pow(s, 10.0) * 0.12);',
+        '  vec2 uv=d.xz*vec2(2.4,4.3)/(h+.09);',
+        '  float clouds=.56*n2(uv)+.26*n2(uv*2.18)+.13*n2(uv*4.7)+.05*n2(uv*10.);',
+        '  col=mix(col,vec3(.93,.94,.96),smoothstep(.47,.76,clouds)*smoothstep(.02,.26,h)*.72);',
+        '  col+=sunColor*(pow(s,1400.)*.6+smoothstep(.99986,.99994,s)*3.);',
+        '  col=mix(vec3(.095,.089,.082),col,smoothstep(-.14,.015,d.y));',
         '  gl_FragColor = vec4(col, 1.0);',
+        '  #include <colorspace_fragment>',
         '}',
       ].join('\n'),
     })
   );
   sky.frustumCulled = false;
   scene.add(sky);
+  // Capture the sky once for rough metal and paint reflections.
+  if (!isMobileUA && renderer.extensions.has('EXT_color_buffer_float')) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(scene, 0, .1, 4000).texture;
+    scene.environmentIntensity = .36;
+    pmrem.dispose();
+  }
 
   // ---------- 资产装载 ----------
   const setProgress = (p, label) => {
@@ -241,6 +258,8 @@ async function init() {
 
   const world = buildCollisionWorld(loaded.collisionBuffer, loaded.track);
   const course = makeCourse(loaded.track);
+  const environment=buildEnvironment(renderer,scene,loaded.group,sun,sunDir,world,isMobileUA);
+  const telemetry=createTelemetry(course,padControls.settings);
   let lap = new LapSession(loaded.track, course);
 
   const sm = loaded.track.matrices[CONFIG.spawnMatrix];
@@ -276,6 +295,7 @@ async function init() {
       if (kartModel) { scene.remove(kartModel.root); disposeKartModel(kartModel); kartModel = null; }
       kartModel = model;
       kartModel.camera = { ...kartModel.camera, ...(veh.camera || {}) };
+      kartModel.root.traverse(m=>{if(m.isMesh){m.castShadow=!m.material.transparent;m.receiveShadow=true}});
       scene.add(kartModel.root);
       kartModel.setPose(kart.pos.x, kart.pos.y + kartModel.groundOffsetY, kart.pos.z, spawn.yaw, 0, 0);
       kartModel.setView(app.view);
@@ -359,6 +379,7 @@ async function init() {
   let stepOverflow = 0;
 
   function placeAtSpawn() {
+    telemetry.clear();
     kart.placeAt(spawn.x, spawn.z, spawn.yaw, spawn.y);
     lap.resync(kart.pos);
     routeIdx = course.nearestIndex(kart.pos.x, kart.pos.z);
@@ -457,6 +478,7 @@ async function init() {
       input.clear();
       audio.suspend();
       $('pause').classList.remove('hidden');
+      telemetry.refresh();
       const s = store.stats;
       $('pause-info').textContent = `已完成 ${s.laps} 圈 · 有效 ${s.valid} · 无效 ${s.invalid} · 复位 ${s.resets} 次`;
       disarmClear();
@@ -559,6 +581,7 @@ async function init() {
     }
     kart.placeAt(target.x, target.z, target.yaw, target.hintY);
     routeIdx = target.i;
+    telemetry.split();
     lap.resync(kart.pos);
     app.gateSuppressUntil = app.simTime + 1.0;
     app.offTimer = 0; app.revTime = 0; app.revDist = 0;
@@ -1419,6 +1442,7 @@ async function init() {
         app.simTime += FIXED;
         const sup = app.simTime < app.gateSuppressUntil;
         const lapEvents = lap.update({ x: p0x, z: p0z }, { x: kart.pos.x, z: kart.pos.z }, app.simTime - FIXED, app.simTime, sup);
+        telemetry.record(app.simTime,kart,snapInput,lapEvents);
         handleLapEvents(lapEvents);
         handleKartEvents(ev);
         padControls.vibrate(kart,ev);
@@ -1465,6 +1489,7 @@ async function init() {
     }
 
     updateHud();
+    environment(camera,app.state==='drive'||app.state==='paused',padControls.settings.shadows,padControls.settings.aggregate);
     if(app.state==='welcome')garage.drawWelcome(scene,course,world);
     else if(app.mode==='single' && app.state==='start')garage.draw();
     else if (app.state !== 'error') renderer.render(scene, camera);

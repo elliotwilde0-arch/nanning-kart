@@ -128,3 +128,19 @@ body.touch .pedal-meters b {height:clamp(28px,9vh,70px);width:8px}
 @media(prefers-reduced-motion:reduce){.intro-enter>span{animation:none}}
 .tune .magnetic-help {margin:6px 0 10px;padding:8px 12px;border-left:2px solid #ffd23f;background:#ffffff08;color:#c2d2e2;font-size:12px;line-height:1.6}
 .tune .magnetic-help strong {color:#ffda61}
+#pause .card:has(#analysis:not([hidden])) {width:min(720px,95vw);overflow:auto;max-height:93dvh}
+#analysis {grid-column:1/-1;margin:12px 0;text-align:left;padding:12px;background:#0a1420;border-radius:12px;color:#c3d3e3;font:12px/1.6 system-ui}
+#analysis canvas {width:100%;background:#101f2f;border-radius:8px;margin:8px 0 2px}
+#analysis .trace-head {display:flex;align-items:center;gap:8px;margin-bottom:5px}
+#analysis strong {font-size:16px;color:#ffda61;margin-right:auto}
+#analysis button {margin:0;padding:6px 10px;color:#deebfa;background:#20344b;border:1px solid #36516f;border-radius:7px;cursor:pointer;font-size:12px}
+#analysis button:hover {background:#32516f}
+#analysis .trace-list {display:grid;gap:4px;margin-top:7px;max-height:132px;overflow:auto}
+#analysis .trace-list button {text-align:left;font-variant-numeric:tabular-nums}
+#analysis [hidden],#analysis[hidden] {display:none!important}
+#analysis .trace-head button {width:auto;white-space:nowrap}
+#analysis .trace-head {flex-wrap:wrap}
+#analysis strong {white-space:nowrap}
+#analysis canvas {display:block}
+#analysis .trace-key,#analysis .trend-key {font-size:11px;color:#b8cadf}
+#pause .card:has(#analysis:not([hidden])) {scrollbar-width:thin;scrollbar-color:#435872 #131d2a}

@@ -1,6 +1,12 @@
-const settings = {magnetic:0, dead:12, curve:140, time:420, speed:15, gas:100, brake:100, rumble:65}
+import {choosePad} from './gamepads.js'
+export const settings = {telemetry:0,brakePoints:1,racingLine:1,shadows:1,aggregate:1,magnetic:0, dead:12, curve:140, time:420, speed:15, gas:100, brake:100, rumble:65}
 const fields = [
   ['magnetic','磁轴键盘',0,1,1,''],
+  ['telemetry','遥测记录',0,1,1,''],
+  ['brakePoints','刹车点',0,1,1,''],
+  ['racingLine','走线分析',0,1,1,''],
+  ['shadows','动态阴影',0,1,1,''],
+  ['aggregate','沥青颗粒',0,1,1,''],
   ['dead','摇杆死区',0,40,1,'%'],
   ['curve','转向曲线',100,250,5,''],
   ['speed','高速柔化',0,50,5,'%'],
@@ -26,10 +32,10 @@ const magneticHelp = [
 
 const panels = []
 function sync() {
-  for (const panel of panels) for (const [id,,,,,unit] of fields) {
+  for (const panel of panels) for (const [id,,,max,,unit] of fields) {
     const slider = panel.querySelector('.'+id)
     slider.value = settings[id]
-    slider.nextElementSibling.textContent = id==='magnetic' ? (settings[id]?'开':'关') : !unit ? (settings[id]/100).toFixed(2) : settings[id]+unit
+    slider.nextElementSibling.textContent = max===1 ? (settings[id]?'开':'关') : !unit ? (settings[id]/100).toFixed(2) : settings[id]+unit
   }
 }
 for (const selector of ['#ctl-tabs','#ctl-tabs-pause']) {
@@ -40,8 +46,8 @@ for (const selector of ['#ctl-tabs','#ctl-tabs-pause']) {
   panel.innerHTML='<summary><b>操控设置</b><span></span></summary>'+
     '<div class="tune-grid"><section class="adjust"><h2>操控设置</h2><div class="live"></div>'+
     fields.map(([id,title,min,max,step])=>'<label>'+title+'<input type="range" class="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"><output></output></label>'+(id==='magnetic'?magneticHelp:'')).join('')+
-    '<p>左右调节，A 确认，B 撤销或返回。曲线越大，前段越柔和。</p></section>'+
-    '<section class="manual"><h3>触屏</h3><p>左侧转向，点按右侧推杆选择开度，顶部满格，上下滑动微调，松开回位。</p><h3>手柄</h3><p>左摇杆转向 · RT 油门 · LT 刹车<br>X 复位 · Y 视角 · Start 暂停</p><h3>键盘</h3><p>W / S 油门和刹车 · A / D 转向<br>R 复位 · C 视角 · M 音效 · Esc 暂停</p><h3>计时规则</h3><p>通过起终点开表，按序过三道计时门。四轮出界超过 0.3 秒、逆行或漏门会使本圈无效。</p></section></div>'
+    '<p>左右调节，A / × 确认，B / ○ 撤销或返回。曲线越大，前段越柔和。</p></section>'+
+    '<section class="manual"><h3>触屏</h3><p>左侧转向，点按右侧推杆选择开度，顶部满格，上下滑动微调，松开回位。</p><h3>手柄</h3><p>左摇杆转向 · RT 油门 · LT 刹车<br>X 复位 · Y 视角 · Start 暂停</p><h3>PS4 / PS5 手柄</h3><p>× 确认 · ○ 返回 · Options 发车或暂停<br>左摇杆转向 · R2 油门 · L2 刹车<br>□ 复位 · △ 视角。连接后按 × 激活，多手柄可按键切换。</p><h3>键盘</h3><p>W / S 油门和刹车 · A / D 转向<br>R 复位 · C 视角 · M 音效 · Esc 暂停</p><h3>遥测与复盘</h3><p>开启遥测记录后，暂停可查看走线、点击刹车点放大或导出 CSV。仅保留当前和上一段，关闭记录或返回发车格会清空。刹车点与走线开关只影响显示。</p><h3>计时规则</h3><p>通过起终点开表，按序过三道计时门。四轮出界超过 0.3 秒、逆行或漏门会使本圈无效。</p></section></div>'
   tabs.after(panel)
   if(selector==='#ctl-tabs'){
     const opener=document.getElementById('open-tune')
@@ -83,16 +89,16 @@ window.addEventListener('keydown',e=>{
   if(e.code!=='KeyF')e.stopImmediatePropagation()
 },true)
 
-let keyboard=0, stick=0, gas=0, brake=0, previous=0, device=null
+let keyboard=0, stick=0, gas=0, brake=0
 export function ignoreDigitalKey(code){return settings.magnetic && /^Key[WASD]$/.test(code)}
 export function clearKeys(){keyboard=0}
 export function poll(input,app,cancelClear,kmh) {
   const state=app.state
-  let pad, available=true
+  let pad, unknown, available=true
   try {
     available=!!navigator.getGamepads
     if (available && document.hasFocus())
-      pad=Array.from(navigator.getGamepads()).find(p=>p?.connected && p.mapping==='standard')
+      ({pad,unknown}=choosePad(navigator.getGamepads()))
   } catch { available=false }
   const raw=Math.max(-1,Math.min(1,pad?.axes[0]||0))
   const dead=settings.magnetic?0:settings.dead/100
@@ -101,11 +107,7 @@ export function poll(input,app,cancelClear,kmh) {
   gas=(pad?.buttons[7]?.value||0)**(settings.magnetic?1:settings.gas/100)
   brake=(pad?.buttons[6]?.value||0)**(settings.magnetic?1:settings.brake/100)
 
-  const buttons=pad?.buttons.reduce((mask,b,i)=>b.pressed?mask|(1<<i):mask,0)||0
-  // 浏览器可能在首次按 A 时才公开手柄，仍消费该次输入。
-  edges=device===pad?.index ? buttons & ~previous : state==='welcome' ? buttons & 1 : 0
-  previous=buttons
-  device=pad?.index
+  edges=pad?.edges||0
   actuator=pad?.vibrationActuator
   if(!pad || (state!=='paused' && state!=='start') || edge(9)){
     if(active)highlight(null)
@@ -125,7 +127,7 @@ export function poll(input,app,cancelClear,kmh) {
     for(const panel of panels){
       if(!panel.getClientRects().length) continue
       const status=panel.querySelector('summary span')
-      const msg=pad?(actuator?.playEffect?'手柄已连接 · 支持震动':'手柄已连接 · 未检测到震动'):available?'按任意键激活标准手柄':'浏览器未提供手柄接口'
+      const msg=pad?pad.name+(actuator?.playEffect?' · 支持震动':' · 已连接'):unknown?'未识别布局 · '+unknown.slice(0,32):available?'按手柄 A / × 激活':'浏览器未提供手柄接口'
       if(status.textContent!==msg)status.textContent=msg
       if(panel.open) panel.querySelector('.live').textContent=!pad?(settings.magnetic?'未检测到标准手柄，请检查键盘映射':msg):'摇杆 '+percent(raw)+' → 转向 '+percent(stick)+'　油门 '+percent(gas)+'　刹车 '+percent(brake)
     }
