@@ -565,14 +565,6 @@ body.ctl-tilt #timing { max-width: 46vw; }
 }
 .pad-focus {outline:3px solid #74f4c8!important;outline-offset:2px;scroll-margin:10px}
 .pad-guide {font-size:12px;color:#a9c2d3;line-height:1.8;text-align:center}
-.pedal-meters {margin-top:8px;min-width:148px;font:600 13px/1.55 system-ui;font-variant-numeric:tabular-nums}
-.pedal-meters>div {display:grid;grid-template-columns:auto 1fr 3.1em;gap:6px;align-items:center;color:#61ebb2}
-#meter-brake {color:#ff8276}
-.pedal-meters b {background:#ffffff25;height:8px;border-radius:3px;overflow:hidden}
-.pedal-meters i {display:block;background:currentColor;height:100%;transform-origin:left;transform:scaleX(0)}
-.pedal-meters strong {color:white}
-body.touch .pedal-meters {min-width:108px;font-size:10px;margin-top:3px}
-body.touch .pedal-meters b {height:5px}
 #gl, #hud, #hud *, #touch-ui, #touch-ui * {
   touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
 }

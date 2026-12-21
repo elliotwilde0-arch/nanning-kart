@@ -1,3 +1,4 @@
+import {define} from './build-info.mjs'
 import { defineConfig } from 'vite';
 
 // 在线构建（--mode online）：纯静态托管没有 /ws 房间服务，构建期直接摘掉 HTML 里的联机入口。
@@ -17,6 +18,7 @@ const hideLanEntryOnline = {
 };
 
 export default defineConfig({
+  define,
   plugins: [hideLanEntryOnline],
   base: './',
   server: { host: '127.0.0.1', port: 5173 },

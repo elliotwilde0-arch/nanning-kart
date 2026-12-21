@@ -41,7 +41,7 @@ export async function loadKartModel(renderer, modelId, textureOverrides, onProgr
       });
       texCache.set(rel, p);
     }
-    return texCache.get(rel);
+    return (await texCache.get(rel)).clone();
   }
 
   // ---- 材质（每材质独立贴图对象，UV 区间来自 manifest.uvMin/uvRange；支持皮肤覆写）----
@@ -68,7 +68,29 @@ export async function loadKartModel(renderer, modelId, textureOverrides, onProgr
       if (cfg.map) cfg.emissiveMap = cfg.map;
     }
     if (m.side === 'DoubleSide') cfg.side = THREE.DoubleSide;
-    mats[m.id] = new THREE.MeshStandardMaterial(cfg);
+    const rubber=/^(gomas|slick|tires)$/i.test(m.name);
+    if(rubber){cfg.roughness=.87;cfg.metalness=0}
+    if(/^(rims|llantas|mazas|aluminium|metal|visserie|cromados)$/i.test(m.name)){
+      cfg.roughness=.37;cfg.metalness=.62
+    }
+    if(/^(escape|echapp|frenos|brake_disk|motor|moteur|radiador|radiateur)$/i.test(m.name)){
+      cfg.roughness=.57;cfg.metalness=.49
+    }
+    const mat=mats[m.id] = new THREE.MeshStandardMaterial(cfg);
+    if(rubber){
+      mat.customProgramCacheKey=()=> 'slick-wear-v1'
+      mat.onBeforeCompile=shader=>{
+        shader.vertexShader='varying vec3 wheelLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wheelLocal=position;')
+        shader.fragmentShader='varying vec3 wheelLocal;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          float tread=smoothstep(.112,.127,length(wheelLocal.yz));
+          float fine=1.-smoothstep(.001,.004,fwidth(wheelLocal.x));
+          float striation=sin(wheelLocal.x*1650.+.35*sin(wheelLocal.z*360.));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.044,.041,.038),.27*tread);
+          diffuseColor.rgb*=1.+fine*tread*.13*striation;
+        `)
+      }
+    }
     tick('kart mat ' + m.name);
   }
 
@@ -107,10 +129,21 @@ export async function loadKartModel(renderer, modelId, textureOverrides, onProgr
       spinWrap.add(grp);
       pivot.add(steerWrap);
       root.add(pivot);
-      wheels[key] = { pivot, steerWrap, spinWrap, front: key[0] === 'F' };
+      const rim=grp.children.find(m=>/^(llantas|rims)$/i.test(m.material.name));
+      if(rim){
+        const bounds=rim.geometry.boundingBox;
+        const radius=(bounds.max.y-bounds.min.y)*.5;
+        const lip=new THREE.Mesh(new THREE.TorusGeometry(radius*.979,.00185,6,48),
+          new THREE.MeshStandardMaterial({color:0xaaa9a3,roughness:.33,metalness:.7}));
+        lip.rotation.y=Math.PI/2;
+        lip.position.x=pivot.position.x<0?bounds.min.x:bounds.max.x;
+        grp.add(lip);
+      }
+      wheels[key] = { pivot, steerWrap, spinWrap, front: key[0] === 'F',baseY:pivot.position.y };
     }
   }
 
+  const wheelList=Object.values(wheels);
   const driver = buildDriver(manifest);
   const poseDriver = rigDriver(driver,manifest);
   root.add(driver);
@@ -132,18 +165,21 @@ export async function loadKartModel(renderer, modelId, textureOverrides, onProgr
       root.rotation.set(pitch, yaw, roll);
     },
     /** 转向/滚动：steer[-1..1]、wheelSpin 弧度 */
-    update(steer, wheelSpin, view) {
-      if (view !== 'cockpit') poseDriver(steer);
+    update(steer, wheelSpin, view, dynamics, rearSpin=wheelSpin) {
+      if (view !== 'cockpit') poseDriver(steer,dynamics);
       if (steerPivot) {
         // 轴统一指向 +Z（车头方向）：正角 = 驾驶员看顺时针（右转）
         q.setFromAxisAngle(steerAxis, steer * steerMaxRad);
         steerPivot.quaternion.copy(q);
       }
-      for (const key of Object.keys(wheels)) {
-        const w = wheels[key];
+      for (const w of wheelList) {
         // 屏幕右 = -X：右转前轮绕 +Y 负向
-        if (w.front) w.steerWrap.rotation.y = -steer * 0.45;
-        w.spinWrap.rotation.x = wheelSpin;
+        const side=Math.sign(w.pivot.position.x);
+        if (w.front) {
+          const angle=dynamics?.wheelAngle ?? -steer*.45;
+          w.steerWrap.rotation.y=Math.atan(Math.tan(angle)/(1-side*.46*Math.tan(angle)));
+        }else w.pivot.position.y=w.baseY+(dynamics && side*dynamics.latG>0 ? .014*dynamics.unload : 0);
+        w.spinWrap.rotation.x = w.front ? wheelSpin : rearSpin;
       }
       driver.visible = view !== 'cockpit';
     },

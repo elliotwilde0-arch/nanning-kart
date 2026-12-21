@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0d1116" />
   <title>南宁国际卡丁车 · 计时练习</title>
   <link rel="icon" href="data:," />
-  <script type="module" crossorigin src="./assets/index-xOWNsYse.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DpuASEFA.css">
+  <script type="module" crossorigin src="./assets/index-BM5yO31o.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CZH8D0w2.css">
 </head>
 <body>
 <div id="app">
@@ -29,7 +29,7 @@
   <button id="welcome" type="button" class="hidden" aria-label="进入车库，点击屏幕、按回车或手柄 A 或 × 键">
     <span class="intro-label">NANNING INTERNATIONAL KART CIRCUIT</span>
     <span class="intro-brand"><i>NANNING</i><i>KART</i><strong>南宁国际卡丁车</strong></span>
-    <span class="intro-enter"><span>点击屏幕进入</span><small>ENTER　 /　 <b>A</b> / × 手柄</small></span>
+    <span class="intro-enter"><span>进入车库</span><small>ENTER　 /　 <b>A</b> / × 手柄</small></span>
     <span class="intro-version">TIME ATTACK　 /　 赛道 v8.2.0</span>
   </button>
 
@@ -39,7 +39,7 @@
       <header class="race-title"><div><small>NANNING KART　/　TIME ATTACK</small><h1>南宁国际卡丁车</h1></div>
       <nav class="garage-actions" aria-label="车库操作">
         <button class="tab" type="button" id="music-switch" aria-pressed="true">音乐关闭</button>
-        <button class="tab" type="button" id="open-tune">操控设置</button>
+        <button class="tab" type="button" id="open-tune">游戏设置</button>
         <button class="tab" type="button" data-fullscreen>进入全屏</button>
       </nav></header>
       <div id="mode-tabs">
@@ -90,7 +90,7 @@
           <span id="lan-hint" class="hint">同一 Wi-Fi 最多 7 人 · 至少 2 人，全员准备后发车</span>
         </div>
       </div>
-      <div class="vehicle-head">选择车辆 <span id="car-index"></span></div>
+      <div class="vehicle-head">车辆选择 <span id="car-index"></span></div>
       <div id="vehicle-grid"></div>
       <div class="specs"><div id="model-note"></div><h2 id="car-title"></h2><div id="car-stats"></div></div>
       <div id="single-actions">
@@ -107,6 +107,14 @@
       <div class="row cur"><span class="lbl">当前圈</span><span id="t-cur" class="mono big">--:--.---</span></div>
       <div class="row"><span class="lbl">最佳</span><span id="t-best" class="mono">--:--.---</span></div>
       <div class="row"><span class="lbl">上圈</span><span id="t-last" class="mono">--:--.---</span></div>
+      <table id="sector-board" hidden aria-label="分段计时（秒）">
+        <thead><tr><th>分段</th><th>S1</th><th>S2</th><th>S3</th></tr></thead>
+        <tbody>
+          <tr><th>当前</th><td></td><td></td><td></td></tr>
+          <tr><th>上圈</th><td></td><td></td><td></td></tr>
+          <tr><th>段最佳</th><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
       <div id="chips">
         <span id="chip-state" class="chip">踩油门起步</span>
         <span id="chip-off" class="chip warn hidden">出界</span>
@@ -117,10 +125,10 @@
     </div>
 
     <div id="topbtns">
-      <button id="btn-camera" class="iconbtn" title="切换视角 (C)"><span class="ico">◉</span><span id="camera-label">驾驶舱</span></button>
-      <button id="btn-reset" class="iconbtn" title="复位 (R)"><span class="ico">↺</span><span>复位</span></button>
-      <button id="btn-audio" class="iconbtn" title="音效开关 (M)"><span class="ico">♪</span><span id="audio-label">音效开</span></button>
-      <button id="btn-pause" class="iconbtn" title="暂停 (Esc)"><span class="ico">Ⅱ</span><span>暂停</span></button>
+      <button id="btn-camera" class="iconbtn" title="切换视角 (C)"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg></span><span id="camera-label">驾驶舱</span><span class="bindings"><kbd>C</kbd><kbd class="xbox">Y</kbd><kbd class="sony">△</kbd></span></button>
+      <button id="btn-reset" class="iconbtn" title="复位 (R)"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 2 8"/></svg></span><span>复位</span><span class="bindings"><kbd>R</kbd><kbd class="xbox">X</kbd><kbd class="sony">□</kbd></span></button>
+      <button id="btn-audio" class="iconbtn" title="音效开关 (M)"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 9q3 3 0 6M19 5q6 7 0 14"/></svg></span><span id="audio-label">音效开</span><span class="bindings"><kbd>M</kbd></span></button>
+      <button id="btn-pause" class="iconbtn" title="暂停 (Esc)"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4h3v16H6ZM15 4h3v16h-3Z"/></svg></span><span>暂停</span><span class="bindings"><kbd>Esc</kbd><kbd class="xbox">Start</kbd><kbd class="sony">Options</kbd></span></button>
     </div>
 
     <div id="speedo">
@@ -130,11 +138,12 @@
       <div id="surface-chip" class="chip small">ROAD</div>
     </div>
 
-      <div class="pedal-meters">
-        <div id="meter-gas"><span>油门</span><b><i></i></b><strong>0%</strong></div>
-        <div id="meter-brake"><span>刹车</span><b><i></i></b><strong>0%</strong></div>
+      <div class="pedal-meters" role="group" aria-label="踏板开度">
+        <div class="pedal-scale" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+        <div id="meter-gas"><span>油门</span><b><i></i></b><strong>0</strong></div>
+        <div id="meter-brake"><span>刹车</span><b><i></i></b><strong>0</strong></div>
       </div>
-    <canvas id="minimap" width="264" height="460"></canvas>
+    <canvas id="minimap" aria-label="赛道图，蓝色 S1、S2 为分段终点，金色 S3 为起终点" width="264" height="460"></canvas>
     <div id="toast" class="hidden"></div>
     <div id="hint-center" class="hidden">踩油门起步</div>
     <div id="lan-labels"></div>
@@ -220,6 +229,13 @@
     <div class="card pause-card">
       <div class="brand-kicker">TIME ATTACK</div><h2>驾驶暂停</h2>
       <div id="pause-info" class="sub"></div>
+      <section id="stint-review" hidden>
+        <table aria-label="本次练习最近五圈">
+          <thead><tr><th>本次</th><th>S1</th><th>S2</th><th>S3</th><th>单圈</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div><span data-tone="purple">车型纪录</span>　<span data-tone="green">本次新高</span>　<span data-tone="yellow">未提升</span>　<span data-tone="invalid">无效 ×</span></div>
+      </section>
       <button id="btn-resume" class="primary">继续驾驶　 →</button>
       <div id="ctl-tabs-pause" class="ctl-tabs" role="group" aria-label="操作方式">
         <span class="ctl-label">操作方式</span>

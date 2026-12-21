@@ -1,16 +1,22 @@
-# 南宁国际卡丁车 · 单人计时增强版
+# 南宁国际卡丁车 · 练圈 1.5.0
 
 在浏览器里跑南宁国际卡丁车赛道，练习刹车和走线。选一台车，冲过起终点开始计时。暂停后可以放大某个刹车点，查看制动前后的速度、走过的距离和实际线路。
 
-**[下载离线试玩包 ZIP · 25.7 MB](https://github.com/elliotwilde0-arch/nanning-kart/raw/refs/heads/gh-pages/downloads/nanning-kart-offline.zip)** · [更新说明](./更新说明.md) · [开发指南](./docs/项目交接-南宁国际卡丁车.md) · [优化路线与开销](./docs/优化路线与开销.md)
+**[在线练圈](https://elliotwilde0-arch.github.io/nanning-kart/) · [下载离线试玩包 ZIP](https://github.com/elliotwilde0-arch/nanning-kart/raw/refs/heads/gh-pages/downloads/nanning-kart-offline.zip)** · [更新说明](./更新说明.md) · [开发指南](./docs/项目交接-南宁国际卡丁车.md) · [优化路线与开销](./docs/优化路线与开销.md)
 
 ![卡丁车驶过发车直道的追尾视角](./docs/chase-next.png)
 
 ## 快速开始
 
-1. 下载上方 ZIP 并完整解压。用桌面版 Edge 或 Chrome 打开 `Nanning-Kart-Offline/index.html`，无需联网、安装 Node.js 或启动服务器。
+1. 下载上方 ZIP 并完整解压。用桌面版 Edge 或 Chrome 打开 `Drive150/index.html`，无需联网、安装 Node.js 或启动服务器。
 2. 点击画面、按 Enter 或手柄 A / × 进入车库。选车后光标会留在当前车辆，按 Start / Options 可直接发车。
-3. 想复盘时，先在「操控设置」开启「遥测记录」。跑完一段后按 Esc 或 Options 暂停，选择 B1、B2 等刹车点放大，再点一次返回全图。
+3. 想复盘时，先在「游戏设置 → 遥测复盘」开启「遥测记录」。跑完一段后按 Esc 或 Options 暂停，选择 B1、B2 等刹车点放大，再点一次返回全图。
+
+## 小地图与圈速
+
+桌面小地图的蓝色 S1、S2 标出两道分段终点，金色 S3 标出起终点。左上角分别显示各段独立耗时。紫色代表同车型本地新纪录，绿色代表本次练习新高，黄色代表持平或较慢。暂停可对比本次最近五圈。触屏版隐藏小地图、分段表和开度表，保留触控推杆。
+
+车库和暂停菜单均可进入游戏设置。方向键切换分类，A / × 进入，B / ○ 逐级返回。常用设置可切换晴天、阴天和夕阳，三种光照均为干地。
 
 ## 相比原项目改了什么
 
@@ -19,7 +25,7 @@
 | 方向 | 本 fork 的改动 | 驾驶时能感受到的变化 |
 |---|---|---|
 | 手柄和键盘 | 增加手柄菜单、模拟扳机、曲线与震动调节，兼容部分 PS 原始布局，支持多设备切换及磁轴模拟输入 | 可用手柄完成选车到发车，油门、刹车能按行程控制 |
-| 手机操控 | 调整触控推杆、实时踏板读数和横屏交互 | 点按选择开度，滑动微调，松手归零 |
+| 手机操控 | 调整触控推杆和横屏交互 | 点按选择开度，滑动微调，松手归零 |
 | 制动与抓地 | 重调制动力、建压时间、前后轴抓地和重刹稳定性，利用四轮采样处理路肩差异 | 重刹需要更早预判，压路肩时阻力和振动发生变化 |
 | 画面与材质 | 增加斜射日光、动态阴影、云雾、环境反射、路肩磨损和近景立体沥青颗粒 | 阴影与颗粒可单独关闭，视觉颗粒不改变碰撞和抓地 |
 | 车库与声音 | 增加启动画面、三维选车预览、车库音乐及随负载和滑移变化的音效 | 发车时车库音乐淡出，补油和轮胎滑移有声音反馈 |
@@ -66,12 +72,12 @@ npm run dev
 | `node publish-local.mjs` | 重新构建并同步仓库根目录的静态页面和资源 |
 | `npm run build:offline` | 在 web/dist-offline/Nanning-Kart-Offline 生成可离线打开的 HTML 和说明 |
 
-当前重点是单人计时。个人最佳圈对比、幽灵车和在线排行榜列在[后续计划](./docs/优化路线与开销.md)中。详见 [Web 工程说明](./web/README.md) 和 [第三方声明](./web/THIRD_PARTY_NOTICES.txt)。
+当前重点是单人计时。已支持有效圈对比和 [Python 遥测分析](./web/tools/telemetry/README.md)。天气系统、湿地模式及新赛道留待后续规划。详见 [Web 工程说明](./web/README.md) 和 [第三方声明](./web/THIRD_PARTY_NOTICES.txt)。
 
 <details>
 <summary>离线包 SHA-256</summary>
 
 ```
-0C443D79C850965E546241061BF3B31DCEF596B109081541EB829C0B7A442D27
+EDDE88FEA4FD42DAE94DE09DDBB1098F66BC89E41AA4FA1E3536FB757384CD89
 ```
 </details>

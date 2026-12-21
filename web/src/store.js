@@ -1,14 +1,16 @@
+import {mergeSplits} from './splits.js';
 // 本地存档：localStorage 版本化，失败静默降级。Key 带赛道与物理版本，换版自动隔离。
 import { CONFIG } from './config.js';
 
 const VERSION = 1;
-const MIN_MS = 60000;
-const MAX_MS = 180000;
+import { inLapRange } from './lap.js';
+
 
 export function defaultStore() {
   return {
     v: VERSION,
     trackId: CONFIG.trackId,
+    sectorBest: [],
     best: null,          // { ms, sectorsMs, at }
     top5: [],            // 最好 5 个有效圈
     view: 'cockpit',
@@ -19,7 +21,7 @@ export function defaultStore() {
 function sanitize(obj) {
   if (!obj || obj.v !== VERSION || obj.trackId !== CONFIG.trackId) return null;
   const s = defaultStore();
-  if (obj.best && typeof obj.best.ms === 'number' && obj.best.ms >= MIN_MS && obj.best.ms <= MAX_MS) {
+  if (obj.best && typeof obj.best.ms === 'number' && inLapRange(obj.best.ms)) {
     s.best = { ms: Math.round(obj.best.ms), sectorsMs: Array.isArray(obj.best.sectorsMs) ? obj.best.sectorsMs.slice(0, 3) : [], at: obj.best.at || Date.now() };
     if (s.best.sectorsMs.length === 3) {
       const sum = s.best.sectorsMs.reduce((a, b) => a + b, 0);
@@ -27,8 +29,11 @@ function sanitize(obj) {
     }
   }
   if (Array.isArray(obj.top5)) {
-    s.top5 = obj.top5.filter((l) => l && typeof l.ms === 'number' && l.ms >= MIN_MS && l.ms <= MAX_MS).slice(0, 5);
+    s.top5 = obj.top5.filter((l) => l && typeof l.ms === 'number' && inLapRange(l.ms)).slice(0, 5);
   }
+  if(Array.isArray(obj.sectorBest)&&obj.sectorBest.length===3&&obj.sectorBest.every(v=>Number.isInteger(v)&&v>0&&v<180000))
+    s.sectorBest=obj.sectorBest.slice()
+  for(const entry of [s.best,...s.top5])s.sectorBest=mergeSplits(s.sectorBest,entry)
   if (obj.view === 'cockpit' || obj.view === 'chase') s.view = obj.view;
   if (obj.stats && typeof obj.stats === 'object') {
     s.stats = {
@@ -69,6 +74,7 @@ export function recordLap(store, lap) {
   store.stats.laps += 1;
   const entry = { ms: lap.lapTimeMs, sectorsMs: lap.sectorsMs, at: Date.now() };
   if (lap.valid) {
+    store.sectorBest=mergeSplits(store.sectorBest,entry);
     store.stats.valid += 1;
     const prevBest = store.best ? store.best.ms : Infinity;
     const isBest = entry.ms < prevBest;
@@ -81,6 +87,7 @@ export function recordLap(store, lap) {
 }
 
 export function clearRecords(store) {
+  store.sectorBest=[];
   store.best = null;
   store.top5 = [];
   store.stats.laps = 0; store.stats.valid = 0; store.stats.invalid = 0;

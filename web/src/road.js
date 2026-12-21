@@ -1,7 +1,12 @@
+import tireParams from './tire-params.json' with {type:'json'}
 // 四轮采样。几何坡度来自碰撞网格，细碎路感和路肩纹理是按行驶距离生成的近似。
 import {CONFIG,clamp} from './config.js'
 export function resetRoad(k){
   k.tireLoad=k.kerb=k.bump=k.slip=k.travel=k.kerbLoad=0
+  k.driveAccel=k.axleSpeed=k.longG=k.latG=k.unload=k.axleSlip=k.wheelAngle=k.cornerDrag=0
+  k.frontSlip=k.rearSlip=k.frontAy=k.rearAy=k.rearLeftSlip=k.rearRightSlip=0
+  k.frontUse=k.rearUse=k.axleDrag=k.rearDemand=k.frontDemand=0
+  k.frontScale=k.rearScale=1
   k.frontGrip=k.rearGrip=1
   k.wheelHits=[]
 }
@@ -45,26 +50,61 @@ export function roadPlane(k,hit,s,c){
 // 低速/倒车保留运动学转向，避免接近静止时的侧偏抖动。
 export function steerAxles(k,v,lateral,accel,brake,dt){
   const K=CONFIG.kart, speed=Math.abs(v), half=K.wheelbase/2
-  // 限制制动时的后轴卸载，以两轴中较小的余量约束转向请求。
-  const transfer=clamp(accel*.006,-.06,.09)
-  const front=K.latGripAccel*k.frontGrip*(1-transfer)*(1-.15*brake**2)
-  const rear=K.latGripAccel*k.rearGrip*(1+transfer)*(1-.045*brake**2-.1*Math.max(0,accel/11)**2)
+  // Load transfer is filtered at physics rate, independent of rendering.
+  const follow=1-Math.exp(-dt/.085)
+  k.longG+=(clamp(accel/9.81,-1.25,1.25)-k.longG)*follow
+  const transfer=clamp(.109*k.longG,-.095,.105)
+
+  const drive=clamp(k.driveAccel/K.tractionAccel,0,1)
   const braking=clamp(brake*3,0,1)
-  const budget=K.latGripAccel+braking*(Math.min(front,rear,K.latGripAccel)*.96-K.latGripAccel)
-  const angle=-k.steer*Math.min(K.maxSteer,Math.atan(K.wheelbase*budget*K.steerAssist/Math.max(v*v,2.25)))
-  const target=speed>.12?v*Math.tan(angle)/K.wheelbase:0
   const blend=clamp((v-2)/3,0,1)
-  const fSlip=v*Math.tan(angle)-lateral-half*k.yawRate
+  // Both rear wheels run at a common circumferential speed. Bias toward the loaded wheel.
+  const halfTrack=K.trackWidth*.5
+  const delta=k.yawRate*halfTrack
+  const denom=Math.max(speed,5)
+  const unload=blend*clamp((Math.abs(k.latG)-.43)*.86+Math.abs(k.wheelAngle)*.34,0,.94)
+  const bias=Math.sign(k.latG)*unload
+  const rim=k.axleSpeed=v+blend*(delta*bias+denom*(drive*.042-brake*.035))
+  k.rearLeftSlip=(rim-v-delta)/denom
+  k.rearRightSlip=(rim-v+delta)/denom
+  k.unload=unload
+  const mismatch=Math.abs(delta)*(1-unload*unload)
+  k.axleDrag=blend*tireParams.scrub*2*mismatch
+  const twist=clamp(mismatch/denom*4,0,.45)
+  k.frontDemand=.58*brake
+  k.rearDemand=Math.min(1,Math.hypot(.52*brake+.62*drive,twist))
+  // Longitudinal demand limits lateral force; last substep's lateral demand limits drive/braking.
+  k.frontScale=k.frontGrip*(1-transfer)*ellipse(k.frontDemand)
+  k.rearScale=k.rearGrip*(1+transfer)*ellipse(k.rearDemand)
+  const front=K.latGripAccel*tireParams.grip*k.frontScale
+  const rear=K.latGripAccel*tireParams.grip*k.rearScale
+  const budget=Math.min(K.latGripAccel,front*.98,rear*.935)
+  const angle=-k.steer*Math.min(K.maxSteer,Math.atan(K.wheelbase*budget*K.steerAssist/Math.max(v*v,2.25)))
+  k.wheelAngle=angle
+  const target=speed>.12?v*Math.tan(angle)/K.wheelbase:0
+
   const rSlip=half*k.yawRate-lateral
-  const f=clamp(48*fSlip,-front,front),r=clamp(48*rSlip,-rear,rear)
-  // 前轮侧向力沿车身纵轴的分量，防止转弯凭空增速。
-  k.cornerDrag=blend*Math.max(0,f*Math.tan(angle))*.5
+  // Slip angle in radians. Fade to kinematic steering below 5 m/s.
+  k.frontSlip=angle-Math.atan2(lateral+half*k.yawRate,denom)
+  k.rearSlip=Math.atan2(rSlip,denom)
+  const f=k.frontAy=force(k.frontSlip,front,tireParams.frontB)
+  const r=k.rearAy=force(k.rearSlip,rear,tireParams.rearB)
+  k.frontUse=blend*Math.abs(f)/Math.max(.01,front)*ellipse(k.frontDemand)
+  k.rearUse=blend*Math.abs(r)/Math.max(.01,rear)*ellipse(k.rearDemand)
+  k.latG+=(blend*(f+r)/19.62-k.latG)*follow
+  k.axleSlip=blend*drive*clamp((k.rearUse-.42)*1.8,0,1)
+  k.cornerDrag=blend*Math.max(0,f*Math.tan(angle))*.5+k.axleDrag
   k.tireLoad=blend*Math.max(Math.abs(f)/Math.max(front,.01),Math.abs(r)/Math.max(rear,.01))
-  const yawAccel=(f-r)*half/(2*.31)+braking*9*(target-k.yawRate)
+  const resist=.52*k.yawRate*(1-unload*unload)
+  const yawAccel=(f-r)*half/(2*.31)-resist+(braking*14+blend*3+Math.max(0,v-14)*.95)*(target-k.yawRate)
   const yawLimit=1.26*K.latGripAccel/Math.max(speed,4)
   k.yawRate=clamp(k.yawRate+dt*(blend*yawAccel+(1-blend)*30*(target-k.yawRate)),-yawLimit,yawLimit)
-  k.slip=blend*clamp((Math.max(Math.abs(fSlip),Math.abs(rSlip))-.32)*1.3,0,1)
+  k.slip=blend*clamp((Math.max(Math.abs(k.frontSlip),Math.abs(k.rearSlip))-.031)*14,0,1)
   const slow=clamp(-lateral/dt,-rear,rear)
   return lateral+dt*(blend*(f+r)/2+(1-blend)*slow)
 }
 
+function ellipse(demand){return Math.sqrt(Math.max(0,1-demand*demand))}
+export function force(alpha,cap,B){
+  return cap*Math.sin(tireParams.shape*Math.atan(B*alpha))
+}

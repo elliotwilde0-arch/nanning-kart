@@ -185,8 +185,8 @@ export function rigDriver(driver,manifest) {
     bone.scale.y=delta.length();
     bone.quaternion.setFromUnitVectors(up,delta.normalize());
   }
-  return steer=>{
-    head.rotation.set(.045,-steer*.23,steer*.09,'YXZ');
+  return (steer,dynamics)=>{
+    head.rotation.set(.045-.061*(dynamics?.longG||0),-steer*.23,steer*.09+.05*(dynamics?.latG||0),'YXZ');
     for(const {s,shoulder,grip,glove,upper,lower} of arms) {
       glove.quaternion.setFromAxisAngle(axis,steer*maxAngle);
       const hand=glove.position.copy(grip).applyQuaternion(glove.quaternion).add(pivot);

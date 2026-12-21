@@ -1,6 +1,6 @@
 // 南宁卡丁车在线版离线缓存。
 // 资源分包路径带内容校验值。缓存按站点路径隔离，同一域名下的其他游戏互不清理。
-const VERSION = 'v2';
+const VERSION = 'v1.5.0';
 const PREFIX = 'nks-assets-' + self.registration.scope + '-';
 const CACHE = PREFIX + VERSION;
 

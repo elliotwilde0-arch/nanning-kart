@@ -1,0 +1,212 @@
+/* Shared pit and track surfaces */
+:root { --signal:#ffca46; --hair:#ffffff1c; --ink:#10151c; --accent:var(--signal) }
+#welcome .intro-brand { transform:skew(-6deg) }
+#welcome .intro-enter>span { animation:none; color:var(--signal) }
+#welcome .intro-enter>span:before {content:'↵'}
+#welcome .intro-enter b {background:none;color:white;border:1px solid #ffffff70;border-radius:3px}
+#start .race-title small {color:#bcc6d2}
+#start .race-title small:before {background:var(--signal);width:20px;height:9px}
+#start h1 {font-weight:650;font-size:clamp(19px,min(2.8vw,5vh),45px);letter-spacing:.04em;margin-top:.9vh}
+#start .garage-actions button,#pause :is(.ghost,summary),#analysis button {
+  background:#151d27cf;border:1px solid #ffffff24;box-shadow:none;border-radius:3px;font-weight:500
+}
+#start #vehicle-grid {gap:0;border-top:1px solid var(--hair)}
+#start .vcard {background:#0f1721a8;border:none;border-bottom:1px solid var(--hair);border-radius:0;box-shadow:none}
+#start .vcard:hover,#start .garage-actions button:hover,#pause :is(.ghost,summary):hover {background:#29333f}
+#start .vcard em {font:500 clamp(11px,1.8vh,17px) var(--mono)}
+#start .vcard.selected {background:#e6ebef;color:#101721;box-shadow:inset 5px 0 var(--signal)}
+#start .vcard.selected :is(em,small) {color:#485567}
+#start .vcard.selected :is(strong,b) {color:#0f1620}
+#start #car-title {font-weight:700;font-size:clamp(19px,min(3.65vw,5.5vh),62px);letter-spacing:-.025em}
+#car-stats span+span {border-left:1px solid #ffffff30;padding-left:2vw}
+#car-stats {gap:2vw}
+#app :is(#btn-start,#btn-resume,#btn-ready,#btn-lan-lobby) {
+  box-shadow:none;background:var(--signal);border-radius:2px;letter-spacing:.12em;font-weight:700
+}
+#app :is(#btn-start,#btn-resume,#btn-ready):hover {background:#ffdc84}
+#pause {background:#060d178c}
+#pause .card {background:#101720f7;border-radius:4px;box-shadow:0 20px 60px #0005;border:1px solid var(--hair);border-top:3px solid var(--signal)}
+#pause .brand-kicker {color:var(--signal);letter-spacing:.22em}
+#pause #pause-info {color:#bdc8d5}
+#pause #btn-clear {color:#ffa89d;border-color:#ff877944;margin-top:12px}
+#app :is(button,summary,input):focus-visible,#app .pad-focus {outline:2px solid #fff!important;outline-offset:-3px}
+
+/* Settings shell. Keep navigation in view while each page scrolls independently. */
+#start:has(.tune[open]) {background:#050a1170}
+#app :is(#start,#pause) .card:has(.tune[open]) {
+  --height:min(90dvh,552px); --bar:clamp(44px,9vh,68px); --gutter:clamp(16px,3vw,42px);
+  width:min(94vw,960px);max-width:none;height:var(--height);max-height:none;
+  padding:0;overflow:hidden;background:#111923fa;border:1px solid #ffffff26;
+  border-radius:5px;box-shadow:0 24px 80px #0005
+}
+#app .tune[open] {margin:0;height:100%;font:500 clamp(13px,1.25vw,16px) var(--sans)}
+#app .tune[open] summary {
+  display:flex;align-items:center;justify-content:space-between;height:var(--bar);
+  background:#0c121a;padding:0 var(--gutter);border:0;border-bottom:1px solid var(--hair);border-radius:0
+}
+.tune[open] summary b {font-weight:600;color:var(--signal)}
+.tune[open] summary span {display:none}
+.tune[open] summary:after {content:'NANNING   /   SETTINGS';font:600 12px var(--mono);letter-spacing:.16em;color:#93a4b8}
+.tune[open] .tune-grid {display:grid;grid-template-columns:24% 1fr;gap:0;margin:0;height:calc(var(--height) - var(--bar) - 2px);grid-template-rows:minmax(0,1fr)}
+.tune-grid :is(nav,section) {overflow:auto;scrollbar-width:thin;scrollbar-color:#435063 transparent;overscroll-behavior:contain;padding:clamp(12px,4vh,36px) var(--gutter)}
+.tune-grid nav {padding-inline:0;background:#0d141d;border-right:1px solid var(--hair)}
+.tune [hidden] {display:none!important}
+.tune-grid nav button,.tune .topic {
+  display:flex;align-items:center;width:100%;height:clamp(38px,8vh,62px);padding:0 0 0 var(--gutter);
+  color:#bbc7d6;background:none;font:inherit;cursor:pointer;border:0;gap:1.35vw
+}
+.tune-grid nav i {font:12px var(--mono);color:#8696aa}
+.tune-grid nav button:hover,.tune .topic:hover,.tune .quality button:hover {background:#ffffff0e}
+.tune-grid nav [aria-pressed=true] {background:#202a36;color:white;box-shadow:inset 3px 0 var(--signal)}
+.tune-grid nav [aria-pressed=true] i,.tune .topic[aria-expanded=true] {color:var(--signal)}
+#app .tune h2 {display:flex;align-items:baseline;gap:15px;font:650 clamp(19px,3.6vh,28px) var(--sans);margin:0 0 2.5vh;letter-spacing:.03em}
+.tune h2 small {color:#8d9cae;font:12px var(--mono);letter-spacing:.15em}
+.tune-grid .adjust label,.tune-grid .adjust .quality {
+  display:grid;grid-template-columns:29% 1fr 4.6em;align-items:center;gap:10px;
+  color:#ecf0f6;min-height:clamp(46px,9.2vh,76px);margin:0;border-bottom:1px solid var(--hair)
+}
+.tune-grid .adjust .quality {grid-template-columns:repeat(4,1fr);gap:6px}
+.tune-grid .adjust .lighting {grid-template-columns:29% repeat(3,1fr)}
+.tune-grid .sky-status {font:inherit;color:inherit}
+.tune-grid .adjust .quality button,.tune-grid .devices button {
+  font:inherit;border-radius:2px;background:#1c2734;border:1px solid #ffffff24;padding:7px 4px;cursor:pointer
+}
+.tune-grid .adjust :is(.quality,.devices) button[aria-pressed=true] {background:#313437;border-color:var(--signal);color:var(--signal)}
+.tune-grid input[type=range] {
+  appearance:none;height:34px;margin:0;background:linear-gradient(90deg,var(--signal) var(--fill),#394654 var(--fill)) left center/100% 4px no-repeat
+}
+.tune-grid input::-webkit-slider-thumb {appearance:none;width:7px;height:18px;background:#fff;border-radius:1px}
+.tune-grid input::-moz-range-thumb {width:7px;height:18px;background:white;border:0}
+.tune-grid input[type=range][max="1"] {touch-action:manipulation;width:52px;justify-self:end;background:#354150;height:26px;padding:4px;border-radius:3px}
+.tune-grid input[max="1"]::-webkit-slider-thumb {width:18px;height:18px}
+.tune-grid input[max="1"][aria-valuetext="开"] {background:#936e19}
+.tune-grid output {color:#fff;font:600 1em var(--mono)}
+.tune-grid .adjust p,.tune-grid .live {font-size:clamp(12px,1.05vw,15px);margin:1.6vh 0;line-height:1.7;color:#abb9cb}
+.tune-grid .topic {height:clamp(36px,6.8vh,52px);border-bottom:1px solid var(--hair);padding:0 6px;justify-content:space-between}
+.tune .topic:after {content:'＋';color:var(--signal)}
+.tune .topic[aria-expanded=true]:after {content:'−'}
+@media(max-height:540px),(max-width:740px){
+  #app :is(#start,#pause) .card:has(.tune[open]) {--gutter:15px;--bar:38px;--height:94dvh}
+  .tune-grid :is(nav,section) {padding-block:8px}
+  .tune-grid nav button {height:clamp(34px,13vh,48px)}
+  .tune-grid .adjust label,.tune-grid .adjust .quality {min-height:41px;gap:5px}
+  .tune-grid .adjust .quality button {padding:5px 1px}
+  #app .tune h2 {font-size:17px;margin-bottom:3px}
+  #app .tune[open] {font-size:12px}
+  .tune-grid nav i {display:none}
+  .tune-grid .adjust label {grid-template-columns:32% 1fr 4em}
+}
+
+/* Race overlay */
+#hud :is(#timing,#speedo,#minimap,.iconbtn,#hint-center,#toast,.pedal-meters) {
+  border-radius:3px;background:#0a111bd9;border:1px solid #ffffff24;box-shadow:none
+}
+#hud #timing,#hud #speedo {border-top:2px solid var(--signal)}
+#hud .vehname {color:#ced8e3;font-weight:500;letter-spacing:.04em}
+#hud #timing .cur .big {font-size:clamp(16px,2.9vh,24px);letter-spacing:-.04em}
+#hud :is(.chip,.gear,#rpmbar,#rpmfill) {border-radius:2px}
+#hud #topbtns {gap:2px}
+#hud .iconbtn:hover {background:#253242}
+#hud .ico svg {height:16px;width:18px;display:block;stroke:#f5f8fc;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#hud #hint-center {border-left:3px solid var(--signal);font-weight:500}
+
+/* Two channels on one linear scale. Keep the scale fixed as the fill moves. */
+.pedal-meters {
+  --name:46px; --readout:60px; --bar:10px; --steps:5%;
+  position:absolute; left:50%; bottom:max(18px,env(safe-area-inset-bottom));
+  transform:translateX(-50%); width:clamp(320px,29vw,460px);
+  padding:8px 15px 10px; pointer-events:none; color:#f4f7fa;
+  display:grid; gap:5px; font:500 12px/1.1 var(--sans);
+}
+.pedal-scale {
+  margin:0 var(--readout) 0 var(--name); height:13px; position:relative;
+  font:10px/1 var(--mono); color:#b5c3d2;
+}
+.pedal-scale span {position:absolute; transform:translateX(-50%)}
+.pedal-scale span:nth-child(2){left:25%}
+.pedal-scale span:nth-child(3){left:50%}
+.pedal-scale span:nth-child(4){left:75%}
+.pedal-scale span:nth-child(5){left:100%}
+.pedal-scale span:after {content:'';display:block;width:1px;height:4px;background:#94a4b5;margin:2px auto 0}
+#meter-gas {--channel:#36dfb2}
+#meter-brake {--channel:#ff6555}
+.pedal-meters [id] {
+  display:grid; grid-template-columns:var(--name) 1fr var(--readout); align-items:center
+}
+.pedal-meters [id] span {border-left:3px solid var(--channel);padding-left:7px}
+.pedal-meters b {
+  height:var(--bar);background:#ffffff29;
+  mask:linear-gradient(90deg,black calc(100% - 1px),transparent 0) 0 0/var(--steps) 100%;
+}
+.pedal-meters i {display:block;height:100%;transform:scaleX(0);transform-origin:left;background:var(--channel)}
+.pedal-meters strong {text-align:right;font:700 18px/1 var(--mono);font-variant-numeric:tabular-nums}
+.pedal-meters strong:after {content:'%';font:12px var(--mono);margin-left:3px;color:#bccad7}
+body.touch .pedal-meters {width:min(37vw,350px)}
+@media(max-height:540px),(max-width:900px) {
+  .pedal-meters {bottom:max(7px,env(safe-area-inset-bottom));width:min(44vw,320px);--name:38px;--readout:44px;--bar:8px;padding:6px 9px;gap:4px;font-size:11px}
+  .pedal-meters strong {font-size:14px}
+  .pedal-meters strong:after {font-size:10px;margin-left:1px}
+  .pedal-meters [id] span {padding-left:4px}
+  .pedal-scale {display:none}
+}
+@media(max-width:700px){
+  body.touch .pedal-meters {width:32vw;--steps:10%}
+}
+/* Touch levers use the same channel colours and flat handles. */
+:is(#push-panel,#tilt-ui) .push-track {border-radius:4px;background:#0a111bba}
+:is(#push-panel,#tilt-ui) .push-knob {border-radius:2px;background:#131e2b;color:white;box-shadow:none;border:1px solid #ffffff45;border-top:3px solid var(--lever)}
+:is(#push-panel,#tilt-ui) .gas {--lever:#36dfb2}
+:is(#push-panel,#tilt-ui) .brake {--lever:#ff6555}
+:is(#push-panel,#tilt-ui) .push-fill {background:var(--lever)}
+:is(#push-panel,#tilt-ui) .pushing .push-track {border-color:var(--lever);box-shadow:none}
+
+
+/* Timing colours describe the result at the instant it was set. */
+#app [data-tone=purple] {color:#df9bff}
+#app [data-tone=green] {color:#62f49a}
+#app [data-tone=yellow] {color:#ffda60}
+#app [data-tone=invalid] {color:#abb2bc}
+#app [data-tone=live] {color:white}
+#sector-board,#stint-review table {
+  width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;
+  font:600 13px/1.6 var(--mono);color:#98a7b9;font-variant-numeric:tabular-nums
+}
+#sector-board {margin-top:6px;border-top:1px solid #ffffff30}
+#sector-board th,#stint-review th {font:500 11px var(--sans);color:#b0bece;padding:5px 0}
+#sector-board :is(td,th):first-child,#stint-review :is(td,th):first-child {text-align:left}
+#sector-board td {min-width:62px;padding:0}
+#sector-board td[data-tone=live] {box-shadow:inset 0 -1px var(--signal)}
+#stint-review {grid-column:1/-1;margin:0 0 14px;font-size:12px}
+#stint-review td {padding:3px 0;border-top:1px solid #ffffff15}
+#stint-review div {padding-top:8px}
+#stint-review table {font-size:14px}
+#pause .card:has(#stint-review:not([hidden])):not(:has(.tune[open],#analysis:not([hidden]))) {width:min(540px,94vw)}
+.finish-splits {display:flex;gap:16px;justify-content:center;margin-top:7px;font:600 13px var(--mono)}
+body.touch :is(#sector-board,#stint-review,.pedal-meters,.finish-splits) {display:none!important}
+@media(max-height:490px) {
+  #sector-board {font-size:11px;line-height:1.25}
+  #sector-board th {padding:2px 0}
+  #sector-board td {min-width:51px}
+  body:not(.touch) #minimap {max-height:34vh;width:auto}
+}
+@media(max-width:990px) {
+  body:not(.touch) #hud #toast {top:auto;bottom:25%;padding:8px 12px}
+  body:not(.touch) #hud #hint-center {top:42%}
+}
+
+/* Keep the controller's return target visible as focus moves between panes. */
+@media(min-width:650px){
+  .tune[open]:has(nav .pad-focus) summary:after {content:'A / ×  进入选项　　 B / ○  退出设置';letter-spacing:.04em}
+  .tune[open]:has(.adjust .pad-focus) summary:after {content:'A / ×  选择　　 B / ○  返回分类';letter-spacing:.04em}
+}
+
+#topbtns .bindings,#topbtns kbd:not(:first-child) {display:none}
+#topbtns[data-pad=xbox] .xbox,#topbtns[data-pad=sony] .sony {display:inline-block;color:var(--signal);border-color:#ffca4666}
+body:not(.touch) #topbtns .bindings {display:flex;gap:4px;align-items:center}
+#topbtns kbd {font:600 12px/17px var(--mono);min-width:20px;padding:0 4px;border:1px solid #ffffff55;border-radius:3px;background:#ffffff09}
+body:not(.touch) #topbtns .iconbtn {gap:5px;min-width:68px;padding:7px 10px;flex-direction:column-reverse}
+body:not(.touch) #topbtns .ico {display:none}
+@media(max-width:740px){
+  body:not(.touch) #topbtns .iconbtn {min-width:48px;padding:5px 4px}
+  #topbtns kbd {font-size:10px;padding:0 2px;min-width:15px}
+}

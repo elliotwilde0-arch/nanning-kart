@@ -1,7 +1,7 @@
 {
   "name": "nanning-kart-simulator-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.5.0",
   "type": "module",
   "description": "南宁国际卡丁车 v8.2.0 离线 Web 计时练习",
   "scripts": {
@@ -9,7 +9,7 @@
     "build": "vite build",
     "build:online": "vite build --mode online",
     "build:offline": "node build-offline.mjs",
-    "test": "node test-braking.mjs && node test-road.mjs",
+    "test": "node test-braking.mjs && node test-road.mjs && node test-p0.mjs && node test-p1.mjs && node test-dynamics.mjs && node test-laps.mjs && node test-tires.mjs && node test-splits.mjs",
     "preview": "node serve.mjs",
     "serve": "node serve.mjs",
     "lan": "node serve.mjs 4173 0.0.0.0"
@@ -22,3 +22,5 @@
     "vite": "5.4.11"
   }
 }
+
+

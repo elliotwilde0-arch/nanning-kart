@@ -105,6 +105,7 @@ export class KartSim {
     this.brakePressure = Math.min(pedal, this.brakePressure + dt / .14);
     const brake = this.brakePressure;
     let aLong = 0;
+    this.driveAccel=0;
 
     // ---------- 倒车 / 前进挡切换 ----------
     if (this.gear < 0) {
@@ -154,8 +155,9 @@ export class KartSim {
           const T = torqueAt(rpmUse);
           let fAccel = throttle * T * ratio * K.finalDrive / K.wheelRadius * K.driveEfficiency / K.mass;
           const surfMul = surf.drivable ? gripMu : gripMu * 0.55;
-          const cap = K.tractionAccel * Math.min(surfMul,this.rearGrip);
+          const cap = K.tractionAccel * Math.min(surfMul,this.rearGrip)*Math.sqrt(1-.72*this.rearUse**2);
           if (fAccel > cap) fAccel = cap;
+          this.driveAccel=fAccel;
           aLong += fAccel;
         } else if (rpmUse >= K.limiterRpm && throttle > 0.05) {
           this.limiterHits++;
@@ -171,7 +173,7 @@ export class KartSim {
         this.rpm = clamp(this.rpm - 9000 * dt, K.idleRpm, K.limiterRpm);
         this._driveFactor = 0;
       }
-      if (brake > 0 && vLong > 0.05) aLong -= brake * K.brakeDecel * (surf.drivable ? 1 : 0.55);
+      if (brake > 0 && vLong > 0.05) aLong -= brake * K.brakeDecel * (surf.drivable ? 1 : 0.55) * Math.sqrt(1-.44*(this.frontUse**2+this.rearUse**2)/2);
     }
 
     // ---------- 阻力 ----------

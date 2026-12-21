@@ -1,3 +1,4 @@
+import { define } from './build-info.mjs';
 // 从源码重新构建本地发布目录。
 import { build } from 'vite';
 import { copyFileSync, cpSync } from 'node:fs';
@@ -13,6 +14,7 @@ const hideLan = {
 };
 await build({
   configFile: false,
+  define,
   mode: 'online',
   base: './',
   logLevel: 'warn',

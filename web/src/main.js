@@ -1,3 +1,6 @@
+import {timingBoard} from './timing-board.js';
+import {createLighting} from './lighting.js'
+import {frameStats} from './frame-stats.js'
 import {buildEnvironment} from './environment.js'
 import {createTelemetry} from './telemetry.js'
 import {installMusic} from './music.js';
@@ -11,7 +14,7 @@ import { CONFIG, clamp } from './config.js';
 import { loadTrack } from './track.js';
 import { buildCollisionWorld } from './collision.js';
 import { makeCourse } from './course.js';
-import { LapSession } from './lap.js';
+import { LapSession, MIN_LAP_MS, MAX_LAP_MS } from './lap.js';
 import { KartSim } from './kart.js';
 import { resolveKartCollisions } from './kart-collision.js';
 import { buildKartVisual } from './kart-mesh.js';
@@ -22,7 +25,7 @@ import { loadStore, saveStore, recordLap, clearRecords, storageKeyFor } from './
 import { VEHICLES, getVehicle, buildKartConfig } from './vehicles.js';
 import { LanClient, buildWsUrl, roomInvite } from './net.js';
 import { buildRemoteKart } from './remote-kart.js';
-import './style.css'; import './garage.css';
+import './style.css'; import './garage.css'; import './interface.css';
 
 const $ = (id) => document.getElementById(id);
 
@@ -35,7 +38,7 @@ const fmtTime = (ms) => {
   return `${m}:${String(s).padStart(2, '0')}.${String(r).padStart(3, '0')}`;
 };
 const reasonText = (reasons) => {
-  const map = { out: '出界', reverse: '逆行', cut: '切角/漏门', time: '时长超限' };
+  const map = { out: '出界', reverse: '逆行', cut: '切角/漏门', short: '少于'+MIN_LAP_MS/1000+'秒', long: '超过'+MAX_LAP_MS/1000+'秒', time: '时长超限' };
   return reasons.map((r) => map[r] || r).join(' · ');
 };
 
@@ -149,6 +152,7 @@ async function init() {
   let storeKey = storageKeyFor(vehicle.id);
   let storeRes = loadStore(storeKey);
   let store = storeRes.store;
+  const board=timingBoard(fmtTime);
   app.saveOk = storeRes.ok;
   app.vehicleId = vehicle.id;
   Object.assign(CONFIG.kart, buildKartConfig(vehicle));
@@ -166,7 +170,7 @@ async function init() {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xd9e3ec);
-  scene.fog = new THREE.FogExp2(0xd7e0e3, 0.00195);
+  scene.fog = new THREE.FogExp2(0xced9dd, 0.00235);
 
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.05, 4000);
   scene.add(camera);
@@ -188,48 +192,9 @@ async function init() {
   fill.position.set(-sunDir.x * 300, 180, -sunDir.z * 300);
   scene.add(fill);
 
-  // 天空穹顶
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(2600, 24, 12),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: {
-        topColor: { value: new THREE.Color(0x447db5) },
-        horizonColor: { value: new THREE.Color(0xe9eff4) },
-        sunDir: { value: sunDir.clone() },
-        sunColor: { value: new THREE.Color(0xfff3d2) },
-      },
-      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: [
-        'uniform vec3 topColor; uniform vec3 horizonColor; uniform vec3 sunDir; uniform vec3 sunColor; varying vec3 vDir;',
-        'float hash2(vec2 p){ vec3 a=fract(vec3(p.xyx)*.1031); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }',
-        'float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+1.),f.x),f.y); }',
-        'void main(){',
-        '  vec3 d = normalize(vDir);',
-        '  float h = clamp(d.y, 0.0, 1.0);',
-        '  vec3 col = mix(horizonColor, topColor, pow(h, 0.55));',
-        '  float s = max(dot(d, normalize(sunDir)), 0.0);',
-        '  col += sunColor * (pow(s, 500.0) * 0.9 + pow(s, 10.0) * 0.12);',
-        '  vec2 uv=d.xz*vec2(2.4,4.3)/(h+.09);',
-        '  float clouds=.56*n2(uv)+.26*n2(uv*2.18)+.13*n2(uv*4.7)+.05*n2(uv*10.);',
-        '  col=mix(col,vec3(.93,.94,.96),smoothstep(.47,.76,clouds)*smoothstep(.02,.26,h)*.72);',
-        '  col+=sunColor*(pow(s,1400.)*.6+smoothstep(.99986,.99994,s)*3.);',
-        '  col=mix(vec3(.095,.089,.082),col,smoothstep(-.14,.015,d.y));',
-        '  gl_FragColor = vec4(col, 1.0);',
-        '  #include <colorspace_fragment>',
-        '}',
-      ].join('\n'),
-    })
-  );
-  sky.frustumCulled = false;
-  scene.add(sky);
-  // Capture the sky once for rough metal and paint reflections.
-  if (!isMobileUA && renderer.extensions.has('EXT_color_buffer_float')) {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(scene, 0, .1, 4000).texture;
-    scene.environmentIntensity = .36;
-    pmrem.dispose();
-  }
+  const switchLight=createLighting(renderer,scene,sun,hemi,fill,sunDir)
+
+  window.addEventListener('nk-light',()=>switchLight(padControls.lighting))
 
   // ---------- 资产装载 ----------
   const setProgress = (p, label) => {
@@ -239,6 +204,7 @@ async function init() {
   let loaded;
   try {
     loaded = await loadTrack(renderer, setProgress);
+
   } catch (err) {
     console.error(err);
     app.state = 'error';
@@ -256,11 +222,13 @@ async function init() {
   setProgress(1, '赛道');
   scene.add(loaded.group);
 
+  await switchLight(padControls.lighting);
+
   const world = buildCollisionWorld(loaded.collisionBuffer, loaded.track);
   const course = makeCourse(loaded.track);
   const environment=buildEnvironment(renderer,scene,loaded.group,sun,sunDir,world,isMobileUA);
-  const telemetry=createTelemetry(course,padControls.settings);
   let lap = new LapSession(loaded.track, course);
+  const telemetry=createTelemetry(course,padControls.settings,()=>storeKey,()=>app.mode==='single',lap.gates);
 
   const sm = loaded.track.matrices[CONFIG.spawnMatrix];
   const spawn = { x: sm[12], y: sm[13], z: sm[14], yaw: Math.atan2(sm[8], sm[10]) };
@@ -276,7 +244,8 @@ async function init() {
   let loadedVehicleId = null;
   let loadingAssets = false;
   let audio = new KartAudio();
-  const garage=createGarage(renderer);
+  const garage=createGarage(renderer,scene);
+  window.addEventListener('nk-light',()=>garage.invalidate());
 
   async function loadVehicleAssets(veh) {
     loadingAssets = true;
@@ -344,11 +313,28 @@ async function init() {
     bctx.strokeStyle = 'rgba(255,255,255,0.88)';
     bctx.lineWidth = 4.5;
     bctx.stroke();
-    // 起终点线
-    const g0 = lap.gates[0];
-    const gx = mmOx + ((g0.L.x + g0.R.x) / 2) * mmScale, gz = mmOz + ((g0.L.z + g0.R.z) / 2) * mmScale;
-    bctx.fillStyle = '#ffd23f';
-    bctx.beginPath(); bctx.arc(gx, gz, 5, 0, Math.PI * 2); bctx.fill();
+    // Labels sit outside the racing line. Gate zero ends S3 and starts the next lap.
+    bctx.font = 'bold 22px Arial, sans-serif';
+    bctx.textAlign = 'center';
+    bctx.textBaseline = 'middle';
+    for (const gate of lap.gates) {
+      const x = mmOx + (gate.L.x + gate.R.x) * mmScale / 2;
+      const y = mmOz + (gate.L.z + gate.R.z) * mmScale / 2;
+      const left = gate.index === 0;
+      const tx = left ? 30 : x + (gate.index === 1 ? 83 : 58);
+      const ty = y - (gate.index === 1 ? 14 : 20);
+      const color = left ? '#ffd052' : '#80e4ff';
+      bctx.strokeStyle = color;
+      bctx.lineWidth = 2;
+      bctx.beginPath(); bctx.moveTo(x,y); bctx.lineTo(tx,ty); bctx.stroke();
+      bctx.fillStyle = '#0b1420';
+      bctx.fillRect(tx-19,ty-14,38,28);
+      bctx.fillStyle = color;
+      bctx.fillText('S' + (gate.index || 3),tx,ty+1);
+      bctx.strokeStyle = '#0b1420';
+      bctx.lineWidth = 2.5;
+      bctx.beginPath(); bctx.arc(x,y,6.5,0,Math.PI*2); bctx.fill(); bctx.stroke();
+    }
   }
   const drawMinimap = () => {
     mctx.clearRect(0, 0, mmW, mmH);
@@ -379,6 +365,7 @@ async function init() {
   let stepOverflow = 0;
 
   function placeAtSpawn() {
+    board.reset();
     telemetry.clear();
     kart.placeAt(spawn.x, spawn.z, spawn.yaw, spawn.y);
     lap.resync(kart.pos);
@@ -478,9 +465,13 @@ async function init() {
       input.clear();
       audio.suspend();
       $('pause').classList.remove('hidden');
+      board.review(app.mode==='single');
       telemetry.refresh();
       const s = store.stats;
       $('pause-info').textContent = `已完成 ${s.laps} 圈 · 有效 ${s.valid} · 无效 ${s.invalid} · 复位 ${s.resets} 次`;
+      if (app.lastLap && !app.lastLap.valid) {
+        $('pause-info').textContent += ' · 上一圈 '+fmtTime(app.lastLap.lapTimeMs)+' 无效（'+reasonText(app.lastLap.reasons)+'）';
+      }
       disarmClear();
     } else if (app.state === 'paused') {
       padControls.closeSettings();
@@ -499,10 +490,10 @@ async function init() {
     diag.brakeInput = Math.round(brake*1000)/1000;
     for (const row of pedals) {
       const value = row === pedals[0] ? gas : brake;
-      const label = Math.round(value*100)+'%';
+      const label = String(Math.round(value*100));
       if (row.lastElementChild.textContent === label) continue;
       row.lastElementChild.textContent = label;
-      row.querySelector('i').style.transform = 'scaleY('+value+')';
+      row.querySelector('i').style.transform = 'scaleX('+label/100+')';
     }
   }
 
@@ -602,6 +593,8 @@ async function init() {
       return;
     }
     clearRecords(store);
+    board.reset();
+    telemetry.erase();
     app.lastLap = null;
     saveStore(store, storeKey);
     disarmClear();
@@ -619,7 +612,8 @@ async function init() {
     for (const e of events) {
       if (e.type === 'lapStart') {
         diag.gateEvents++;
-        $('toast').classList.add('hidden');
+        // 完圈和下一圈开表发生在同一物理步，保留刚刚显示的完圈提示。
+        if (e.lapNo === 1) $('toast').classList.add('hidden');
       } else if (e.type === 'lap') {
         diag.gateEvents++;
         if (app.mode === 'lan') {
@@ -648,6 +642,7 @@ async function init() {
           }
           continue;
         }
+        const result=board.finish(e,store);
         const res = recordLap(store, e);
         saveStore(store, storeKey);
         app.lastLap = e;
@@ -657,8 +652,20 @@ async function init() {
           time: fmtTime(e.lapTimeMs),
           sub: res.isBest && res.prevBest
             ? `旧最佳 ${fmtTime(res.prevBest)} → ${fmtTime(e.lapTimeMs)}`
-            : (e.sectorsMs && e.sectorsMs.length === 3 ? `分段 ${e.sectorsMs.map((s) => (s / 1000).toFixed(2)).join(' / ')} s` : ''),
+            : '',
         });
+        $('toast').querySelector('.tm').dataset.tone=result.colors[3];
+        if(e.valid&&!document.body.classList.contains('touch')){
+          const line=document.createElement('div');
+          line.className='finish-splits';
+          e.sectorsMs.forEach((ms,i)=>{
+            const cell=document.createElement('span');
+            cell.dataset.tone=result.colors[i];
+            cell.textContent='S'+(i+1)+' '+(ms/1000).toFixed(3);
+            line.append(cell);
+          });
+          $('toast').append(line);
+        }
       }
     }
   }
@@ -712,7 +719,7 @@ async function init() {
     const roll = -Math.atan2(n.x * c - n.z * s, n.y);
     if (kartModel) {
       kartModel.setPose(kart.pos.x, kart.pos.y + kart.bump*.6 + (kartModel.groundOffsetY || 0), kart.pos.z, kart.yaw, pitch, roll);
-      kartModel.update(kart.steer, wheelSpinF, showingGrid ? 'chase' : app.view);
+      kartModel.update(kart.steer, wheelSpinF, showingGrid ? 'chase' : app.view,kart,wheelSpinR);
     } else if (kartVis) {
       kartVis.kart.position.set(kart.pos.x, kart.pos.y, kart.pos.z);
       kartVis.kart.rotation.order = 'YXZ';
@@ -739,19 +746,22 @@ async function init() {
     applyKartVisual(dt);
     if (!gridView && app.view === 'cockpit') {
       const pitchFromRoad = Math.atan2(kart.normal.x*s+kart.normal.z*c,kart.normal.y);
-      const bob = kart.bump + Math.sin(app.simTime * 31) * Math.min(0.004, kmh * 0.00005) + (sf.rumble ? Math.sin(app.simTime * 64) * 0.006 * Math.min(1, kmh / 40) : 0);
+      const motion=padControls.settings.motion/100;
+      const sway=motion*clamp(-kart.latG*.022,-.035,.035);
+      const surge=motion*clamp(-kart.longG*.032,-.032,.039);
+      const bob = motion*(kart.bump + Math.sin(app.simTime * 31) * Math.min(0.004, kmh * 0.00005) + (sf.rumble ? Math.sin(app.simTime * 64) * 0.006 * Math.min(1, kmh / 40) : 0));
       if (kartModel) {
         const eye = kartModel.camera.eye;
-        const ex = kart.pos.x + c * eye[0] + s * eye[2];
-        const ez = kart.pos.z - s * eye[0] + c * eye[2];
+        const ex = kart.pos.x + c * (eye[0]+sway) + s * (eye[2]+surge);
+        const ez = kart.pos.z - s * (eye[0]+sway) + c * (eye[2]+surge);
         const ey = kart.pos.y + eye[1] + bob;
         camera.position.set(ex, ey, ez);
         camera.up.set(0, 1, 0);
-        const pitchCam = -pitchFromRoad + (kartModel.camera.pitchDeg * Math.PI) / 180 + clamp(-kart.yawRate * 0.012, -0.03, 0.03);
+        const pitchCam = -pitchFromRoad + (kartModel.camera.pitchDeg * Math.PI) / 180 + motion*clamp(kart.longG*.019,-.023,.018);
         const cosP = Math.cos(pitchCam), sinP = Math.sin(pitchCam);
         const look = 20;
         camera.lookAt(ex + s * cosP * look, ey + sinP * look, ez + c * cosP * look);
-        camera.rotateZ(0.55 * (kart.normal.x*c-kart.normal.z*s) -kart.steer * 0.011 * Math.min(1, kmh / 25) - clamp(kart.yawRate * 0.011, -0.035, 0.035));
+        camera.rotateZ(0.55 * (kart.normal.x*c-kart.normal.z*s) - motion*clamp(kart.latG*.018,-.036,.036));
         if (camera.fov !== kartModel.camera.fov) { camera.fov = kartModel.camera.fov; camera.updateProjectionMatrix(); }
       } else {
         // 回退：程序化驾驶舱
@@ -791,7 +801,7 @@ async function init() {
       camera.lookAt(center.x + s * 0.5, center.y + 0.5, center.z + c * 0.5);
       if (camera.fov !== 64) { camera.fov = 64; camera.updateProjectionMatrix(); }
     }
-    sky.position.copy(camera.position);
+
   }
 
   function handleKartEvents(events) {
@@ -1414,6 +1424,7 @@ async function init() {
   }
 
   // ---------- 主循环 ----------
+  const measure=frameStats()
   function frame(ts) {
     requestAnimationFrame(frame);
     const rawDt = Math.min(Math.max((ts - lastTs) / 1000, 0.001), CONFIG.maxFrameDt);
@@ -1440,6 +1451,9 @@ async function init() {
           for (const hit of resolveKartCollisions(kart, bodies, undefined, app.simTime)) ev.push(hit);
         }
         app.simTime += FIXED;
+        const rotation=kart.speed*FIXED/CONFIG.kart.wheelRadius;
+        wheelSpinF+=rotation;
+        wheelSpinR+=kart.axleSpeed*FIXED/CONFIG.kart.wheelRadius;
         const sup = app.simTime < app.gateSuppressUntil;
         const lapEvents = lap.update({ x: p0x, z: p0z }, { x: kart.pos.x, z: kart.pos.z }, app.simTime - FIXED, app.simTime, sup);
         telemetry.record(app.simTime,kart,snapInput,lapEvents);
@@ -1451,10 +1465,10 @@ async function init() {
       if (acc > FIXED * 8) { acc = 0; stepOverflow++; }
       updateDrivingRules(rawDt);
       // 车轮滚动角（模型轮径 0.139 m）
-      wheelSpinF += (kart.speed / CONFIG.kart.wheelRadius) * rawDt;
-      wheelSpinR = wheelSpinF;
+
+
       showPedals(snapInput.throttle,snapInput.brake);
-      audio.update(kart, snapInput);
+      audio.update(kart, snapInput,padControls.settings.effects/100);
     }
 
     if ((app.state === 'drive' || app.state === 'paused' || app.state === 'start') && (kartModel || kartVis)) {
@@ -1548,10 +1562,12 @@ async function init() {
     diag.lanFinished = lan.finished;
     diag.lanCountdown = $('lan-countdown').classList.contains('hidden') ? '' : $('lan-lights').getAttribute('aria-label');
     diag.lanLights = diag.lanCountdown ? lamps.filter(el => el.classList.contains('lit')).length : 0;
+    diag.lighting = scene.userData.lighting;
     diag.vehicle = app.vehicleId;
     diag.modelId = kartModel ? kartModel.modelId : null;
     diag.laps = store.stats.laps;
     diag.stepOverflow = stepOverflow;
+    measure(ts,driving,diag);
   }
 
   // ---------- HUD ----------
@@ -1574,7 +1590,7 @@ async function init() {
       : (store.best ? fmtTime(store.best.ms) : '--:--.---');
     const last = lanSession ? lan.lastLap : app.lastLap;
     $('t-last').textContent = last ? `${fmtTime(last.lapTimeMs)}${last.valid ? '' : ' ✕'}` : '--:--.---';
-    $('t-last').style.color = last && !last.valid ? '#ff9c9c' : '';
+    board.update(snap,store,last,app.mode==='single');
 
     const chipState = $('chip-state');
     const chipOff = $('chip-off');
@@ -1587,7 +1603,7 @@ async function init() {
     } else if (lanPrep) {
       chipState.textContent = '等待发车';
     } else if (kart.speedKmh < 1.5) {
-      chipState.textContent = '踩油门起步';
+      chipState.textContent = app.mode==='lan'?'踩油门起步':'准备发车';
     } else {
       chipState.textContent = '助跑中 · 过线开表';
     }
@@ -1812,9 +1828,9 @@ async function init() {
       }
       return { idx, s: p.s, pos: [kart.pos.x, kart.pos.y, kart.pos.z] };
     },
-    forceLap(ms, valid = true) {
+    forceLap(ms, valid = true, splits = null) {
       const a = Math.round(ms / 3);
-      const e = { type: 'lap', lapNo: 1, lapTimeMs: ms, valid, reasons: valid ? [] : ['out'], sectorsMs: [a, a, ms - 2 * a], time: app.simTime };
+      const e = { type: 'lap', lapNo: (app.lastLap?.lapNo||0)+1, lapTimeMs: ms, valid, reasons: valid ? [] : ['out'], sectorsMs: splits??[a, a, ms - 2 * a], time: app.simTime };
       handleLapEvents([e]);
       return e;
     },
@@ -1844,7 +1860,3 @@ init().catch((err) => {
   app.state = 'error';
   document.body.innerHTML = `<div style="padding:40px;color:#ff9c9c;font-family:monospace;white-space:pre-wrap">初始化失败：${String(err && err.stack || err)}</div>`;
 });
-
-
-
-

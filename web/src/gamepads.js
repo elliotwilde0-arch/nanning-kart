@@ -22,8 +22,9 @@ function normalize(pad,ready) {
   return {name:'PS 手柄 · 兼容模式',axes,buttons,index,vibrationActuator}
 }
 
+export const isSupported=source=>!!normalize(source,[])
 let selected, history=new Map()
-export function choosePad(devices){
+export function choosePad(devices, lock){
   const next=new Map()
   let current,first,pressed,moved,unknown
   for(const source of devices){
@@ -39,12 +40,12 @@ export function choosePad(devices){
     pad.edges=mask & ~(before?.mask||0)
     pad.key=key
     first??=pad
-    if(key===selected)current=pad
+    if(key===(lock||selected))current=pad
     if(pad.edges)pressed=pad
     if(motion>.18 && !(before?.motion>.18))moved=pad
   }
   history=next
-  const pad=pressed||moved||current||first
+  const pad=lock?current:pressed||moved||current||first
   selected=pad?.key
   return {pad,unknown}
 }

@@ -1,3 +1,4 @@
+import {define} from './build-info.mjs'
 // 打包为真离线单文件：文件型页面不能使用 ES module 脚本或 fetch 本地资源，统一内嵌。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,6 +11,7 @@ const compiled = path.resolve(root, 'node_modules/.cache/nk-offline');
 fs.mkdirSync(output, { recursive: true });
 await build({
   root,
+  define,
   configFile: false,
   mode: 'online',
   publicDir: false,
@@ -30,7 +32,7 @@ if (!fs.existsSync(appFile)) throw new Error('offline bundle missing JavaScript'
 const script = fs.readFileSync(appFile, 'utf8');
 const style = fs.readFileSync(path.join(compiled, cssFile), 'utf8');
 
-const mime = { '.bin': 'application/octet-stream', '.json': 'application/json', '.ogg': 'audio/ogg', '.webp': 'image/webp' };
+const mime = { '.hdr':'application/octet-stream', '.bin': 'application/octet-stream', '.json': 'application/json', '.ogg': 'audio/ogg', '.webp': 'image/webp' };
 const assets = Object.create(null);
 const base = path.join(root, 'public', 'assets');
 function walk(dir) {

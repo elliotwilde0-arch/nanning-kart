@@ -37,7 +37,18 @@ export class KartAudio {
     this.buffers = bufs;
     this.master = ctx.createGain();
     this.master.gain.value = 0.0001;
-    this.master.connect(ctx.destination);
+    const limiter=ctx.createDynamicsCompressor();
+    limiter.threshold.value=-9; limiter.knee.value=6; limiter.ratio.value=5;
+    limiter.attack.value=.004; limiter.release.value=.11;
+    this.master.connect(limiter).connect(ctx.destination);
+    this.effects=ctx.createGain();
+    this.effects.gain.value=.75;
+    this.effects.connect(this.master);
+    this.intake=ctx.createBiquadFilter();
+    this.intake.type='lowpass';
+    this.intake.frequency.value=2900;
+    this.intake.Q.value=.55;
+    this.intake.connect(this.master);
     this.loops = {};
     for (const slot of ['idle', 'mid', 'high', 'off', 'skid', 'roll']) {
       if (!bufs[slot]) continue;
@@ -46,7 +57,8 @@ export class KartAudio {
       src.loop = true;
       const g = ctx.createGain();
       g.gain.value = 0;
-      src.connect(g); g.connect(this.master);
+      src.connect(g);
+      g.connect(['idle','mid','high','off'].includes(slot)?this.intake:this.master);
       src.start(0);
       this.loops[slot] = { src, g };
     }
@@ -64,19 +76,40 @@ export class KartAudio {
     sound.buffer = noise;
     sound.connect(this.band).connect(this.scrub).connect(this.master);
     sound.start();
+    this.noise=noise;
+    const bed=(type,freq,q)=>{
+      const src=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), level=ctx.createGain();
+      src.buffer=noise; src.loop=true; filter.type=type;
+      filter.frequency.value=freq; filter.Q.value=q; level.gain.value=0;
+      src.connect(filter).connect(level).connect(this.effects);
+      src.start(0,Math.random());
+      return {filter,level};
+    };
+    this.wind=bed('lowpass',450,.47);
+    this.chain=bed('bandpass',1100,7);
+    this.rough=bed('bandpass',190,1.5);
+    const pulse=ctx.createOscillator();
+    pulse.type='triangle';
+    const bass=ctx.createGain(); bass.gain.value=0;
+    pulse.connect(bass).connect(this.effects); pulse.start();
+    this.exhaust={pulse,bass};
+    const flutter=ctx.createOscillator(), depth=ctx.createGain();
+    depth.gain.value=0;
+    flutter.connect(depth).connect(this.rough.level.gain);
+    flutter.start(); this.flutter=flutter; this.depth=depth;
     this.ready = true;
     this.resume();
   }
 
   resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
   suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
-  setMuted(m) { this.muted = !!m; }
+  setMuted(m) { this.muted = !!m; if(this.master)this._set(this.master.gain,m?0:.85,.015); }
 
   _set(param, value, tc = 0.04) {
     if (this.ctx) param.setTargetAtTime(value, this.ctx.currentTime, tc);
   }
 
-  update(kart, input) {
+  update(kart, input, effects=.75) {
     if (!this.ready || !this.ctx || this.ctx.state !== 'running' || !this.profile) return;
     const K = CONFIG.kart;
     const rpm = kart.rpm;
@@ -102,9 +135,24 @@ export class KartAudio {
     g.idle *= 1-body;
     g.mid += (1-g.mid)*body;
     const offW = (thr < 0.05 && f > 0.35) ? 0.85 : (kart.gear < 0 ? 0.45 : 0);
-    const engVol = (.72 + .38*load + .14*attack)*(1-.5*offW);
+    const engVol = (kart.shiftTimer>0?.38:1)*(.72 + .38*load + .14*attack)*(1-.5*offW);
     const vol = this.muted ? 0 : 1;
     this._set(this.master.gain, vol * 0.85, 0.06);
+    const air=clamp(kart.speedKmh/125,0,1.2);
+    const dirt=kart.surface==='GRASS'?1:kart.surface==='RUNOFF'?.44:0;
+    const rpmHz=rpm/(K.limiterRpm>9000?60:120);
+    this._set(this.effects.gain,effects);
+    this._set(this.intake.frequency,1650+2400*f+5600*load+2000*attack,.025);
+    this._set(this.exhaust.pulse.frequency,Math.max(32,rpmHz),.021);
+    this._set(this.exhaust.bass.gain,.014+.056*load+.055*attack,.025);
+    this._set(this.wind.filter.frequency,270+840*air);
+    this._set(this.wind.level.gain,.31*air*air,.12);
+    this._set(this.chain.filter.frequency,480+1950*air);
+    this._set(this.chain.level.gain,air*(.084+.115*load+.06*kart.axleSlip));
+    this._set(this.rough.filter.frequency,132+190*air);
+    this._set(this.rough.level.gain,.63*kart.kerb+.48*dirt*air,.018);
+    this._set(this.flutter.frequency,clamp(Math.abs(kart.speed)/.8,6,53),.018);
+    this._set(this.depth.gain,.43*kart.kerb,.016);
     const refs = this.profile.refs || { idle: 3600, mid: 8500, high: 12000, off: 10000 };
     if (this.loops.idle) { this._set(this.loops.idle.g.gain, g.idle * 0.62 * engVol); this._set(this.loops.idle.src.playbackRate, clamp(rpm / refs.idle, 0.65, 1.45), 0.03); }
     if (this.loops.mid) { this._set(this.loops.mid.g.gain, g.mid * 0.55 * engVol); this._set(this.loops.mid.src.playbackRate, clamp(rpm / refs.mid + low*(.08*load + .08*attack), 0.68, 1.45), 0.03); }
@@ -118,7 +166,7 @@ export class KartAudio {
     const scrub = moving * clamp((loadOnTires-.25)/.8,0,1);
     const drift = Math.max(kart.slip,clamp((vLat-.65)/2.5,0,1));
     const skid = moving * clamp(.38*clamp((loadOnTires-.78)/.32,0,1)+drift,0,1);
-    this._set(this.scrub.gain,.14*scrub+.07*kart.kerb,.035);
+    this._set(this.scrub.gain,.16*scrub+.07*kart.kerb+.105*kart.axleSlip,.035);
     this._set(this.band.frequency,550+moving*450+650*drift,.05);
     if (this.loops.skid) { this._set(this.loops.skid.g.gain, skid * 0.62); this._set(this.loops.skid.src.playbackRate, clamp(.67+kart.speedKmh/220+.23*drift,.67,1.45), 0.05); }
     const rolling = clamp(kart.speedKmh / 120, 0, 1) * 0.3 * (kart.surface === 'ROAD' ? 1 : 0.4);
@@ -144,6 +192,17 @@ export class KartAudio {
   }
 
   onWall(impact) {
-    this.oneShot('down', clamp(impact / 18, 0.15, 0.55), 0.55);
+    if(!this.ready || this.muted || this.ctx.state!=='running')return;
+    const ctx=this.ctx,t=ctx.currentTime;
+    if(t-(this.lastHit??-1)<.095)return;
+    this.lastHit=t;
+    const src=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+    src.buffer=this.noise;filter.type='lowpass';
+    filter.frequency.setValueAtTime(760,t);
+    filter.frequency.exponentialRampToValueAtTime(90,t+.14);
+    gain.gain.setValueAtTime(clamp(impact*.11,.12,1.2),t);
+    gain.gain.exponentialRampToValueAtTime(.001,t+.23);
+    src.connect(filter).connect(gain).connect(this.effects);
+    src.start();src.stop(t+.24);
   }
 }

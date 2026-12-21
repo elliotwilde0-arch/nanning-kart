@@ -2,7 +2,7 @@ import * as T from 'three'
 import {loadKartModel,disposeKartModel} from './kart-assets.js'
 
 // 复用主渲染器和预览中的模型；切换车辆后释放不再使用的资源。
-export function createGarage(renderer) {
+export function createGarage(renderer,trackScene) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(32,1,.05,30)
   scene.background=new T.Color(0x131d29)
   scene.add(new T.HemisphereLight(0xeaf3ff,0xd2dae3,2))
@@ -63,6 +63,12 @@ export function createGarage(renderer) {
   }
   function draw(){
     const w=innerWidth,h=innerHeight,a=w/h
+    if(scene.environment!==trackScene.environment){
+      scene.environment=trackScene.environment
+      scene.environmentIntensity=trackScene.environmentIntensity
+      scene.environmentRotation.copy(trackScene.environmentRotation)
+      dirty=true
+    }
     if(!dirty && previous===current?.model && w===lastWidth && h===lastHeight)return
     dirty=false;previous=current?.model;lastWidth=w;lastHeight=h
     const dist=Math.max(1,1.55/a)

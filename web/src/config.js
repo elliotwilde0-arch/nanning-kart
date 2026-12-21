@@ -5,7 +5,7 @@
 //   data/tyres.ini (RADIUS=0.139) · data/car.ini (TOTALMASS=145) · data/brakes.ini；CdA 0.715 为对齐 AC 实测 130.3 km/h 的估算值。
 export const CONFIG = {
   trackId: 'nanning_kart_v8.2.0',
-  storageKey: 'nk_ta_v1:nanning_kart_v8.2.0:phys3',
+  storageKey: 'nk_ta_v1:nanning_kart_v8.2.0:phys5',
   physicsHz: 240,
   maxFrameDt: 0.05,
   kart: {

@@ -67,15 +67,6 @@
  #pause .card:not(:has(.tune[open])) .ghost {margin:0}
 }
 @media(max-width:620px){.tune-grid{grid-template-columns:1fr} #start .vcard em{display:none} #start .vcard span b{font-size:11px}}
-/* 驾驶舱两侧踏板 */
-.pedal-meters {position:absolute;bottom:max(4.2vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(55vw,87vh);display:flex;justify-content:space-between;pointer-events:none}
-.pedal-meters>div {display:flex;flex-direction:column-reverse;align-items:center;gap:4px;border-radius:12px;background:#09131fd9;padding:8px 5px;width:54px;font-weight:700;line-height:1.25}
-#meter-brake {order:-1}
-.pedal-meters b,body.touch .pedal-meters b {width:12px;height:clamp(54px,11vh,130px);border-radius:4px;overflow:hidden}
-.pedal-meters i {transform:scaleY(0);transform-origin:bottom}
-body.touch .pedal-meters {width:min(42vw,85vh,max(118px,100vw - 490px));bottom:max(10px,env(safe-area-inset-bottom))}
-body.touch .pedal-meters>div {width:39px;padding:5px 2px}
-body.touch .pedal-meters b {height:clamp(28px,9vh,70px);width:8px}
 #app #hud.hidden ~ #touch-ui,#app #hud.hidden ~ #tilt-ui,
 #app:has(#pause:not(.hidden)) :is(#touch-ui,#tilt-ui) {display:none}
 #tilt-ui,#tilt-ui * {touch-action:none;-webkit-touch-callout:none}
@@ -89,7 +80,7 @@ body.touch .pedal-meters b {height:clamp(28px,9vh,70px);width:8px}
 @media(max-width:700px) {
  body.touch #wheel-zone {width:min(29vw,48vh);height:min(29vw,48vh)}
  body.touch .push-track {width:12vw}
- body.touch .pedal-meters {width:33vw}
+
 }
 #start .card:not(.lan-mode) #mode-tabs:has([data-mode=lan]) {position:absolute;top:16%;right:var(--edge)}
 #start .lan-mode .race-title,#start .lan-mode .tune:not([open]),#start .lan-mode .vehicle-head,#start .lan-mode #vehicle-grid {position:static;width:auto}
@@ -144,3 +135,30 @@ body.touch .pedal-meters b {height:clamp(28px,9vh,70px);width:8px}
 #analysis canvas {display:block}
 #analysis .trace-key,#analysis .trend-key {font-size:11px;color:#b8cadf}
 #pause .card:has(#analysis:not([hidden])) {scrollbar-width:thin;scrollbar-color:#435872 #131d2a}
+
+.tune-grid>section {min-width:0}
+.tune .device-panel {font-size:12px;color:#c7d9e8;overflow-wrap:anywhere}
+.tune .devices div {font:12px/1.6 var(--mono);white-space:pre-wrap;margin:4px 0 10px}
+.tune .quality {display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 4px}
+.tune :is(.quality,.devices) button {background:#182a3c;border:1px solid #496078;color:#dee8f2;padding:7px 9px;border-radius:5px;font:600 12px/1.4 sans-serif;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+.tune .devices button {display:block;width:100%;text-align:left;margin-top:4px}
+.tune :is(.quality,.devices) button[aria-pressed=true] {color:#ffda61;border-color:currentColor}
+.tune .devices button:disabled {opacity:.7}
+
+#analysis .plot {position:relative;margin:6px 0 2px}
+#analysis .plot canvas {margin:0}
+#analysis .marker {position:absolute;inset:0;height:100%;pointer-events:none;background:transparent}
+#analysis canvas[hidden]+.marker {display:none}
+#analysis .trend {cursor:crosshair;touch-action:none}
+#analysis .readout {font:600 12px/1.6 system-ui;color:#ffe38e;margin-top:5px;min-height:2em;font-variant-numeric:tabular-nums}
+#analysis .archive-tools {display:flex;gap:6px;flex-wrap:wrap}
+#analysis .archive-tools button {width:auto;color:#64eee0;border-color:#347e82}
+#analysis button.reference {color:#dabaff;border-color:#8364ac}
+#analysis .archive-note {color:#aac1d7;margin:4px 0}
+#analysis .trace-stats {font-variant-numeric:tabular-nums}
+@media (max-height:520px) and (orientation:landscape){
+ #analysis .plot:has(>.trend){margin-top:4px}
+ #analysis .plot:has(>canvas:not(.trend):first-child){max-width:50vh;margin-inline:auto}
+}
+
+.tune .lighting{align-items:center}.sky-status{font-size:12px;margin-right:6px;color:#c9d9e9}

@@ -1,3 +1,6 @@
+import {partitionTrack} from './partition.js';
+import {applyLight,decodeLight} from './cycles-light.js';
+import {readLandscape,tyreShade,grass} from './landscape.js';
 import {loadDetails,detailSurface} from './surfaces.js';
 // 浏览器端资产装载：manifest + 21 份压缩几何 + WebP 贴图 + 碰撞/赛道数据。
 import * as THREE from 'three';
@@ -126,6 +129,8 @@ export function readAsset(file, type = 'arrayBuffer') {
 export async function loadTrack(renderer, onProgress) {
   const pack = await openPackage('track', (p, label) => onProgress && onProgress(p * 0.8, label));
   const [manifest, track] = await Promise.all([readAsset(BASE + 'manifest.json', 'json'), readAsset(BASE + 'track.json', 'json')]);
+  const lighting = readAsset(BASE+'cycles.bin').then(decodeLight).catch(e=>{console.warn('Cycles fallback',e);return null});
+  const horizon = readAsset(BASE+'landscape.bin').then(readLandscape).catch(e=>{console.warn('Horizon fallback',e);return null});
   const collisionPromise = pack.read('collision.bin').catch(error => ({ error }));
   const texLoader = new THREE.TextureLoader();
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -163,6 +168,11 @@ export async function loadTrack(renderer, onProgress) {
     while (next < manifest.materials.length) {
       const i = next++;
       const m = manifest.materials[i];
+      if (m.name==='foliage' && await horizon) {
+        tick(m.name);
+        tick('mesh:'+m.name);
+        continue;
+      }
       const bufP = pack.read(m.file);
       const tx = m.textures || {};
       const cfg = { name: m.name, color: 0xffffff, roughness: 0.86, metalness: 0.0 };
@@ -187,6 +197,15 @@ export async function loadTrack(renderer, onProgress) {
             texture[key].offset.set(m.uvMin[0], m.uvMin[1]);
           }
         }
+      }
+      if (m.name==='foliage') {
+        // Crossed tree cards need consistent lighting on both faces.
+        texture.normalMap = null;
+        texture.alphaTest = .36;
+        texture.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
+            'normal = normalize(mat3(viewMatrix) * vec3(.12,1.,.16));')
+        };
       }
       detailSurface(texture,await details);
       let meshes;
@@ -215,6 +234,18 @@ export async function loadTrack(renderer, onProgress) {
   const group = new THREE.Group();
   group.name = 'trackVisual';
   for (const b of built) for (const mesh of b.meshes) group.add(mesh);
+  const landscape = await horizon;
+  if (landscape) {
+    group.add(landscape.group);
+  }
+  const light = await lighting;
+  if (light) applyLight(group,light);
+  const outer = group.getObjectByName('vis_outer');
+  if (outer) { const blades=grass(outer.geometry); blades.name='grass'; group.add(blades); }
+  const surfaces = await details;
+  if(surfaces)group.userData.aggregate=surfaces.aggregate;
+  const tyres = built.find(b=>b.meta.name==='tyre');
+  if (surfaces && tyres) surfaces.shade = tyreShade(tyres.meshes,landscape?.shade);
+  partitionTrack(group);
   return { manifest, track, group, meshes: built, collisionBuffer };
 }
-

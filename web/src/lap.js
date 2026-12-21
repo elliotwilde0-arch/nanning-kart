@@ -4,8 +4,10 @@ import { CONFIG } from './config.js';
 
 const ARM_DIST = 0.8;        // 门后侧武装阈值 (m)
 const GATE_COOLDOWN = 2.0;   // 同门最短事件间隔 (s)
-const LAP_MIN = 60.0;        // 有效圈速下限 (s)
-const LAP_MAX = 180.0;       // 有效圈速上限 (s)
+// 约 1.18 km 的赛道，30 秒相当于均速约 142 km/h，高于目前最快车型的标称极速。
+export const MIN_LAP_MS = 30000;
+export const MAX_LAP_MS = 180000;
+export const inLapRange = ms => Number.isFinite(ms) && ms >= MIN_LAP_MS && ms <= MAX_LAP_MS;
 const GATE_TOL = 0.5;        // 门端容差 (m)
 
 export class LapSession {
@@ -140,16 +142,16 @@ export class LapSession {
   }
 
   finishLap(t, events) {
-    const lapTime = t - this.lapStart;
+    const lapTimeMs = Math.round((t - this.lapStart) * 1000);
     const reasons = [...this.invalid];
-    const valid = reasons.length === 0 && lapTime >= LAP_MIN && lapTime <= LAP_MAX;
-    if (reasons.length === 0 && (lapTime < LAP_MIN || lapTime > LAP_MAX)) reasons.push('time');
+    const valid = reasons.length === 0 && inLapRange(lapTimeMs);
+    if (!inLapRange(lapTimeMs)) reasons.push(lapTimeMs < MIN_LAP_MS ? 'short' : 'long');
     const sectors = this.sectors.slice();
     if (this.state === 'timing') sectors.push(t - this.sectorStart);
     const lap = {
       type: 'lap',
       lapNo: this.lapNo,
-      lapTimeMs: Math.round(lapTime * 1000),
+      lapTimeMs,
       valid,
       reasons,
       sectorsMs: sectors.map((s) => Math.round(s * 1000)),
